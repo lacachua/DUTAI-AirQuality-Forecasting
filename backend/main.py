@@ -1,9 +1,12 @@
 """Minimal FastAPI application for the project skeleton."""
 
-from fastapi import FastAPI, HTTPException, status
+from datetime import timedelta
+
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.schemas import PredictionRequest
+from backend.mock_data import MOCK_PREDICTIONS
+from backend.schemas import PredictionRequest, PredictionResponse
 from configs.settings import FRONTEND_ORIGIN
 
 
@@ -25,11 +28,12 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/predict", status_code=status.HTTP_501_NOT_IMPLEMENTED)
-def predict(_: PredictionRequest) -> None:
-    """Reserve the prediction route until a trained model is available."""
+@app.post("/predict", response_model=PredictionResponse)
+def predict(request: PredictionRequest) -> PredictionResponse:
+    """Return a deterministic mock prediction 24 hours after the input time."""
 
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Prediction is not implemented yet.",
+    return PredictionResponse(
+        location_id=request.location_id,
+        prediction_timestamp_utc=request.timestamp_utc + timedelta(hours=24),
+        **MOCK_PREDICTIONS[request.location_id],
     )

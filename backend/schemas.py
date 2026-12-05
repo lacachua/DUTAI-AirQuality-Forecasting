@@ -1,9 +1,35 @@
 """Pydantic schemas for the API contract."""
 
-from pydantic import BaseModel, Field
+from datetime import datetime, timedelta, timezone
+from typing import Literal
+
+from pydantic import AwareDatetime, BaseModel, Field, field_validator
+
+
+LocationId = Literal["L01", "L02", "L03", "L04", "L05"]
 
 
 class PredictionRequest(BaseModel):
-    """Minimal placeholder input for the future prediction endpoint."""
+    """Input contract for a 24-hour air-quality prediction."""
 
-    location_id: str = Field(min_length=1, examples=["L01"])
+    location_id: LocationId = Field(description="Supported location identifier.")
+    timestamp_utc: AwareDatetime = Field(
+        description="UTC reference timestamp; any hour is accepted."
+    )
+
+    @field_validator("timestamp_utc")
+    @classmethod
+    def require_utc_timestamp(cls, value: datetime) -> datetime:
+        if value.utcoffset() != timedelta(0):
+            raise ValueError("timestamp_utc must use the UTC offset.")
+        return value.astimezone(timezone.utc)
+
+
+class PredictionResponse(BaseModel):
+    """Mock prediction values and the timestamp they apply to."""
+
+    location_id: LocationId
+    prediction_timestamp_utc: AwareDatetime
+    pm2_5_ug_m3: float = Field(ge=0, description="Predicted PM2.5 in µg/m³.")
+    aqi: int = Field(ge=0, description="Mock AQI index.")
+    pm10_ug_m3: float = Field(ge=0, description="Predicted PM10 in µg/m³.")

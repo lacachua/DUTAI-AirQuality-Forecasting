@@ -106,9 +106,18 @@ uv run jupyter lab
 | Method | Endpoint | Mô tả |
 |---|---|---|
 | `GET` | `/health` | Kiểm tra backend đang hoạt động |
-| `POST` | `/predict` | Endpoint dành cho chức năng dự báo |
+| `POST` | `/predict` | Trả prediction mẫu PM2.5, AQI và PM10 sau 24 giờ |
 
-Hiện tại `/predict` là placeholder và trả về HTTP `501` cho đến khi mô hình đã huấn luyện được kết nối với backend.
+Request `/predict` nhận `location_id` (`L01`–`L05`) và `timestamp_utc` ở UTC. Timestamp có thể thuộc bất kỳ giờ nào; hiện chưa giới hạn khoảng ngày trong khi phạm vi tập Test đang được hoàn thiện.
+
+```json
+{
+  "location_id": "L01",
+  "timestamp_utc": "2026-12-05T01:30:00Z"
+}
+```
+
+Response chứa `prediction_timestamp_utc` (timestamp đầu vào cộng 24 giờ), `pm2_5_ug_m3`, `aqi` và `pm10_ug_m3`. Các giá trị hiện là mock cố định theo địa điểm, chưa được tính bởi model hoặc quy đổi theo một chuẩn AQI cụ thể. Request không hợp lệ hoặc có `location_id` không hỗ trợ trả về HTTP `422`.
 
 ## Dữ liệu và model
 
