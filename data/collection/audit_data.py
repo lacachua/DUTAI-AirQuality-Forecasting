@@ -3,9 +3,9 @@ import pandas as pd
 from config import *
 
 # Khởi tạo thư mục đọc dữ liệu thô và lưu báo cáo (đồng bộ trực tiếp với fetch_data.py)
-BASE_DIR = Path(__file__).resolve().parent.parent
-RAW_DIR = BASE_DIR / "raw" / "parquet_format"
-REPORTS_DIR = BASE_DIR / "reports"
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+RAW_DIR = BASE_DIR / "data" / "raw" / "parquet_format"
+REPORTS_DIR = BASE_DIR / "reports" / "audit"
 REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
