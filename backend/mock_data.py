@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 from math import cos, pi, sin
 from typing import TypedDict
+from zoneinfo import ZoneInfo
 
 from data.collection.config import LOCATIONS
 
@@ -14,6 +15,12 @@ class MockPrediction(TypedDict):
 
 
 class MockHistoryFeatures(TypedDict):
+    """Source columns in dataset units.
+
+    Concentrations use µg/m³, temperature °C, speed m/s, direction degrees,
+    precipitation mm, and relative humidity percent.
+    """
+
     pm2_5: float
     pm10: float
     carbon_monoxide: float
@@ -23,6 +30,7 @@ class MockHistoryFeatures(TypedDict):
     temperature_2m: float
     relative_humidity_2m: float
     wind_speed_10m: float
+    wind_direction_10m: float
     precipitation: float
     pm25_lag_24h: float
     pm25_rolling_mean_24h: float
@@ -30,11 +38,14 @@ class MockHistoryFeatures(TypedDict):
 
 class MockHistoryRecord(MockHistoryFeatures):
     timestamp_utc: datetime
+    timestamp_local: datetime
     location_id: str
     month_sin: float
     month_cos: float
     hour_sin: float
     hour_cos: float
+    wind_direction_sin: float
+    wind_direction_cos: float
 
 
 MOCK_LOCATIONS: list[dict[str, str | float]] = [
@@ -61,6 +72,7 @@ MOCK_HISTORY_FEATURES: dict[str, MockHistoryFeatures] = {
         "temperature_2m": 24.48,
         "relative_humidity_2m": 78.91,
         "wind_speed_10m": 2.52,
+        "wind_direction_10m": 135.88,
         "precipitation": 0.76,
         "pm25_lag_24h": 42.60,
         "pm25_rolling_mean_24h": 44.12,
@@ -75,6 +87,7 @@ MOCK_HISTORY_FEATURES: dict[str, MockHistoryFeatures] = {
         "temperature_2m": 26.00,
         "relative_humidity_2m": 80.00,
         "wind_speed_10m": 2.00,
+        "wind_direction_10m": 158.34,
         "precipitation": 0.50,
         "pm25_lag_24h": 19.70,
         "pm25_rolling_mean_24h": 20.60,
@@ -89,6 +102,7 @@ MOCK_HISTORY_FEATURES: dict[str, MockHistoryFeatures] = {
         "temperature_2m": 12.25,
         "relative_humidity_2m": 76.43,
         "wind_speed_10m": 3.67,
+        "wind_direction_10m": 215.86,
         "precipitation": 0.26,
         "pm25_lag_24h": 8.70,
         "pm25_rolling_mean_24h": 9.05,
@@ -103,6 +117,7 @@ MOCK_HISTORY_FEATURES: dict[str, MockHistoryFeatures] = {
         "temperature_2m": 23.97,
         "relative_humidity_2m": 48.66,
         "wind_speed_10m": 2.65,
+        "wind_direction_10m": 241.13,
         "precipitation": 0.01,
         "pm25_lag_24h": 23.50,
         "pm25_rolling_mean_24h": 24.20,
@@ -117,6 +132,7 @@ MOCK_HISTORY_FEATURES: dict[str, MockHistoryFeatures] = {
         "temperature_2m": 17.85,
         "relative_humidity_2m": 73.34,
         "wind_speed_10m": 3.42,
+        "wind_direction_10m": 190.58,
         "precipitation": 0.35,
         "pm25_lag_24h": 10.10,
         "pm25_rolling_mean_24h": 10.50,
@@ -131,18 +147,24 @@ MOCK_HISTORY_TIMESTAMPS = tuple(
 def _build_mock_history() -> list[MockHistoryRecord]:
     records: list[MockHistoryRecord] = []
     for location_id, features in MOCK_HISTORY_FEATURES.items():
+        location_timezone = ZoneInfo(LOCATIONS[location_id]["timezone"])
         for timestamp in MOCK_HISTORY_TIMESTAMPS:
-            month_angle = 2 * pi * (timestamp.month - 1) / 12
-            hour_angle = 2 * pi * timestamp.hour / 24
+            timestamp_local = timestamp.astimezone(location_timezone)
+            month_angle = 2 * pi * (timestamp_local.month - 1) / 12
+            hour_angle = 2 * pi * timestamp_local.hour / 24
+            wind_direction_angle = 2 * pi * features["wind_direction_10m"] / 360
             records.append(
                 {
                     "timestamp_utc": timestamp,
+                    "timestamp_local": timestamp_local.replace(tzinfo=None),
                     "location_id": location_id,
                     **features,
                     "month_sin": sin(month_angle),
                     "month_cos": cos(month_angle),
                     "hour_sin": sin(hour_angle),
                     "hour_cos": cos(hour_angle),
+                    "wind_direction_sin": sin(wind_direction_angle),
+                    "wind_direction_cos": cos(wind_direction_angle),
                 }
             )
     return records

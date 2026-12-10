@@ -1,11 +1,14 @@
 """Smoke tests for the public API contract."""
 
 import asyncio
+from datetime import datetime
+from math import cos, pi, sin
 from typing import Any
 
 import httpx
 import pytest
 
+from backend.mock_data import MOCK_HISTORY
 from backend.main import app
 from configs.settings import FRONTEND_ORIGIN
 
@@ -57,6 +60,46 @@ def test_removed_endpoints_return_not_found(path: str) -> None:
     response = send_request("GET", path)
 
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("location_id", "expected_local_hour"),
+    [("L01", 7), ("L03", 0), ("L05", 11)],
+)
+def test_mock_history_calendar_features_use_location_local_time(
+    location_id: str,
+    expected_local_hour: int,
+) -> None:
+    record = next(
+        record
+        for record in MOCK_HISTORY
+        if record["location_id"] == location_id
+        and record["timestamp_utc"] == datetime.fromisoformat(
+            "2025-01-01T00:00:00+00:00"
+        )
+    )
+
+    assert record["timestamp_local"] == datetime(
+        2025, 1, 1, expected_local_hour
+    )
+    expected_hour_angle = 2 * pi * expected_local_hour / 24
+    assert record["hour_sin"] == pytest.approx(sin(expected_hour_angle))
+    assert record["hour_cos"] == pytest.approx(cos(expected_hour_angle))
+
+
+def test_mock_history_contains_source_and_cyclical_wind_direction() -> None:
+    record = next(
+        record
+        for record in MOCK_HISTORY
+        if record["location_id"] == "L01"
+        and record["timestamp_utc"] == datetime.fromisoformat(
+            "2025-01-01T00:00:00+00:00"
+        )
+    )
+
+    direction_angle = 2 * pi * record["wind_direction_10m"] / 360
+    assert record["wind_direction_sin"] == pytest.approx(sin(direction_angle))
+    assert record["wind_direction_cos"] == pytest.approx(cos(direction_angle))
 
 
 def test_predict_returns_mocked_24_hour_forecast() -> None:
