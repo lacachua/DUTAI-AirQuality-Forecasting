@@ -115,10 +115,11 @@ def test_predict_returns_mocked_24_hour_forecast() -> None:
     assert response.status_code == 200
     assert response.json() == {
         "location_id": "L01",
+        "timestamp_utc": "2026-12-05T03:00:00Z",
         "prediction_timestamp_utc": "2026-12-06T03:00:00Z",
         "pm2_5_ug_m3": 45.59,
-        "aqi": 127,
-        "pm10_ug_m3": 55.85,
+        "confidence": None,
+        "top_features": None,
     }
 
 

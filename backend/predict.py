@@ -14,6 +14,7 @@ def predict_air_quality(
 
     return PredictionResponse(
         location_id=location_id,
+        timestamp_utc=timestamp_utc,
         prediction_timestamp_utc=timestamp_utc + timedelta(hours=24),
         **MOCK_PREDICTIONS[location_id],
     )

@@ -40,14 +40,22 @@ class PredictionRequest(BaseModel):
         return value
 
 
+class SHAPFeature(BaseModel):
+    """One feature's contribution to a prediction."""
+
+    feature: str
+    shap_value: float
+
+
 class PredictionResponse(BaseModel):
     """Mock prediction values and the timestamp they apply to."""
 
     location_id: LocationId
+    timestamp_utc: AwareDatetime
     prediction_timestamp_utc: AwareDatetime
     pm2_5_ug_m3: float = Field(ge=0, description="Predicted PM2.5 in µg/m³.")
-    aqi: int = Field(ge=0, description="Mock AQI index.")
-    pm10_ug_m3: float = Field(ge=0, description="Predicted PM10 in µg/m³.")
+    confidence: float | None = Field(default=None, ge=0, le=1)
+    top_features: list[SHAPFeature] | None = None
 
 
 class LocationResponse(BaseModel):
