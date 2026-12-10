@@ -106,27 +106,9 @@ uv run jupyter lab
 | Method | Endpoint | Mô tả |
 |---|---|---|
 | `GET` | `/health` | Kiểm tra backend đang hoạt động |
-| `GET` | `/locations` | Trả metadata của 5 địa điểm |
-| `GET` | `/history` | Lọc bản ghi mock theo địa điểm và thời gian UTC |
-| `GET` | `/statistics` | Trả PM2.5 mock tại timestamp +24 giờ |
-| `POST` | `/predict` | Trả prediction mẫu PM2.5, AQI và PM10 sau 24 giờ |
+| `POST` | `/predict` | Endpoint dành cho chức năng dự báo |
 
-`GET /locations` trả `location_id`, tên, tọa độ và múi giờ của từng địa điểm.
-
-`GET /history` nhận `location_id`, `start` và `end` ở UTC. Khoảng thời gian được tính gồm cả hai đầu mốc; nếu không có bản ghi khớp, response là `[]`. Mock hiện có ba mốc cách nhau ba giờ vào ngày `2025-01-01` UTC cho mỗi địa điểm, độc lập với khoảng ngày Test.
-
-`GET /statistics` nhận `location_id` và `timestamp_utc` ở UTC; response gồm timestamp gốc, timestamp dự báo +24 giờ và `pm25_t_plus24`.
-
-Request `/predict` nhận `location_id` (`L01`–`L05`) và `timestamp_utc` ở UTC. Timestamp có thể thuộc bất kỳ giờ nào; hiện chưa giới hạn khoảng ngày.
-
-```json
-{
-  "location_id": "L01",
-  "timestamp_utc": "2026-12-05T01:30:00Z"
-}
-```
-
-Response `/predict` chứa `prediction_timestamp_utc` (timestamp đầu vào cộng 24 giờ), `pm2_5_ug_m3`, `aqi` và `pm10_ug_m3`. Kết quả hiện là mock cố định theo địa điểm, chưa được tính bởi model hoặc quy đổi theo một chuẩn AQI cụ thể. Request không hợp lệ, timestamp không phải UTC, hoặc `location_id` không hỗ trợ trả về HTTP `422`.
+Hiện tại `/predict` là placeholder và trả về HTTP `501` cho đến khi mô hình đã huấn luyện được kết nối với backend.
 
 ## Dữ liệu và model
 
