@@ -25,13 +25,19 @@ class PredictionRequest(BaseModel):
 
     location_id: LocationId = Field(description="Supported location identifier.")
     timestamp_utc: AwareDatetime = Field(
-        description="UTC reference timestamp; any hour is accepted."
+        description="UTC reference timestamp on the three-hour grid."
     )
 
     @field_validator("timestamp_utc")
     @classmethod
     def require_utc_timestamp(cls, value: datetime) -> datetime:
-        return validate_utc_timestamp(value)
+        value = validate_utc_timestamp(value)
+        if value.hour % 3 != 0 or value.minute or value.second or value.microsecond:
+            raise ValueError(
+                "timestamp must be on the three-hour UTC grid with zero "
+                "minutes, seconds, and microseconds."
+            )
+        return value
 
 
 class PredictionResponse(BaseModel):
