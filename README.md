@@ -124,15 +124,22 @@ Response `/predict` chứa timestamp đầu vào (`timestamp_utc`), `prediction_
 
 ## Dữ liệu và model
 
-Các file chính được tạo trong quá trình xử lý và huấn luyện:
+Các file dữ liệu, artifact và báo cáo chính trong pipeline (xem chi tiết tại [`data/README.md`](data/README.md)):
 
 ```text
-data/processed/panel_3hour.parquet
+data/raw/parquet_format/L01_Hanoi.parquet ... L05_Sydney.parquet
 data/processed/dataset_24h.parquet
+data/final/dataset_24h_split.parquet
+data/final/preprocessor_f2.joblib
+data/final/prepared_f2.joblib
+data/final/selected_feature_config.joblib
+data/reports/03_feature_selection_val.csv
+reports/audit/01_integrity_summary.csv
+reports/audit/02_variable_audit_detail.csv
 backend/model/best_model.joblib
 ```
 
-Danh sách 5 địa điểm nghiên cứu nằm tại [`data/collection/locations.csv`](data/collection/locations.csv).
+Danh sách 5 địa điểm nghiên cứu được định nghĩa tại `LOCATIONS` trong [`data/collection/config.py`](data/collection/config.py).
 
 ## Tài liệu
 

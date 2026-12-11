@@ -1,4 +1,4 @@
-# data/collection/feature_engineering.py
+# data/collection/feature_engineer.py
 from pathlib import Path
 import numpy as np
 import pandas as pd

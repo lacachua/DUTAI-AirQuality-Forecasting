@@ -30,6 +30,7 @@ Thumbs.db
 
 # Generated data and trained model artifacts
 # data/raw/*
+data/raw/csv_format/
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
@@ -43,13 +44,3 @@ backend/model/*
 *.sqlite3
 tempCodeRunnerFile.py
 **/tempCodeRunnerFile.py
-
-# Python & Environment
-__pycache__/
-*.py[cod]
-*$py.class
-.venv/
-venv/
-.pytest_cache/
-.ipynb_checkpoints/
-.DS_Store

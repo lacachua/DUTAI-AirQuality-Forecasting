@@ -1,8 +1,0 @@
-Model,Feature_Set,Num_Cols_After_OHE,MAE,RMSE,R2
-XGBoost,F2,23,7.0188,12.6147,0.6073
-Random Forest,F2,23,7.061,12.3935,0.6209
-XGBoost,F1,15,7.2084,12.5306,0.6125
-Random Forest,F1,15,7.2278,12.5322,0.6124
-Ridge Regression,F2,23,7.2318,12.3353,0.6245
-Ridge Regression,F1,15,7.2976,12.3943,0.6209
-Persistence (Baseline),None (PM2.5 at t),1,7.7912,14.1148,0.5083
