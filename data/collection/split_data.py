@@ -1,10 +1,12 @@
+# data/collection/split_data.py
 from pathlib import Path
 import joblib
 import pandas as pd
-from sklearn.compose import ColumnTransformer
-from sklearn.impute import SimpleImputer
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+try:
+    from data.collection.preprocessing import TARGET_COL, build_preprocessor
+except ModuleNotFoundError:
+    from preprocessing import TARGET_COL, build_preprocessor
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 PROCESSED_DIR = BASE_DIR / "processed"
@@ -16,15 +18,6 @@ SPLIT_RANGES = {
     "val":   ("2025-05-01 00:00:00+00:00", "2025-10-31 21:00:00+00:00"),
     "test":  ("2025-11-01 00:00:00+00:00", "2026-10-31 21:00:00+00:00"),
 }
-
-NUM_COLS = [
-    "pm2_5", "pm10", "carbon_monoxide", "nitrogen_dioxide", "sulphur_dioxide",
-    "ozone", "temperature_2m", "relative_humidity_2m", "wind_speed_10m",
-    "precipitation", "pm25_lag_24h", "pm25_rolling_mean_24h",
-]
-CYC_COLS = ["month_sin", "month_cos", "hour_sin", "hour_cos", "wind_dir_sin", "wind_dir_cos"]
-CAT_COLS = ["location_id"]
-TARGET_COL = "pm25_t_plus24"
 
 
 def split_dataset(df: pd.DataFrame) -> pd.DataFrame:
@@ -48,16 +41,9 @@ def split_dataset(df: pd.DataFrame) -> pd.DataFrame:
     return df_clean.sort_values(["location_id", "timestamp_utc"]).reset_index(drop=True)
 
 
-def fit_transform_features(df_split: pd.DataFrame) -> tuple[ColumnTransformer, dict]:
-    """Fit bộ tiền xử lý duy nhất trên tập Train và transform cho Val/Test."""
-    preprocessor = ColumnTransformer(
-        transformers=[
-            ("num", Pipeline([("imp", SimpleImputer(strategy="median")), ("scl", StandardScaler())]), NUM_COLS),
-            ("cyc", SimpleImputer(strategy="median"), CYC_COLS),
-            ("cat", OneHotEncoder(sparse_output=False, handle_unknown="ignore"), CAT_COLS),
-        ],
-        remainder="drop",
-    )
+def fit_transform_features(df_split: pd.DataFrame):
+    """Fit bộ tiền xử lý F2 duy nhất trên tập Train và transform cho Val/Test."""
+    preprocessor = build_preprocessor(feature_set="F2", use_scaler=True)
 
     train_df = df_split[df_split["split"] == "train"]
     val_df = df_split[df_split["split"] == "val"]
@@ -78,8 +64,6 @@ def fit_transform_features(df_split: pd.DataFrame) -> tuple[ColumnTransformer, d
 def main():
     df_24h = pd.read_parquet(PROCESSED_DIR / "dataset_24h.parquet")
     df_split = split_dataset(df_24h)
-
-    df_split.to_csv(FINAL_DIR / "dataset_24h_split.csv", index=False)
     df_split.to_parquet(FINAL_DIR / "dataset_24h_split.parquet", index=False)
 
     preprocessor, data_dict = fit_transform_features(df_split)

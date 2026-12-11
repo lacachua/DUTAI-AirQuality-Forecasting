@@ -29,9 +29,27 @@ npm-debug.log*
 Thumbs.db
 
 # Generated data and trained model artifacts
-data/raw/*
+# data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
 backend/model/*
 !backend/model/.gitkeep
+
+
+# Cache & Temp files
+.cache.sqlite
+*.sqlite
+*.sqlite3
+tempCodeRunnerFile.py
+**/tempCodeRunnerFile.py
+
+# Python & Environment
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store

@@ -1,51 +1,22 @@
+# data/collection/feature_selection.py
 from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from xgboost import XGBRegressor
+
+try:
+    from data.collection.preprocessing import TARGET_COL, build_preprocessor
+except ModuleNotFoundError:
+    from preprocessing import TARGET_COL, build_preprocessor
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FINAL_DIR = BASE_DIR / "final"
-REPORTS_DIR = BASE_DIR.parent / "reports"
+REPORTS_DIR = BASE_DIR / "reports"
 REPORTS_DIR.mkdir(parents=True, exist_ok=True)
-
-# Định nghĩa 2 bộ đặc trưng F1 (cơ bản) và F2 (mở rộng)
-F1_NUM_COLS = [
-    "pm2_5", "pm10", "carbon_monoxide", "nitrogen_dioxide", "sulphur_dioxide",
-    "ozone", "temperature_2m", "relative_humidity_2m", "wind_speed_10m", "precipitation",
-]
-F2_NUM_COLS = F1_NUM_COLS + ["pm25_lag_24h", "pm25_rolling_mean_24h"]
-F2_CYC_COLS = ["month_sin", "month_cos", "hour_sin", "hour_cos", "wind_dir_sin", "wind_dir_cos"]
-CAT_COLS = ["location_id"]
-TARGET_COL = "pm25_t_plus24"
-
-
-def build_preprocessor(feature_set: str, use_scaler: bool) -> ColumnTransformer:
-    """
-    Tạo bộ tiền xử lý đúng chuẩn Mục 5.4:
-    - Ridge (use_scaler=True): Median Impute + StandardScaler cho biến liên tục; giữ nguyên sin/cos.
-    - Tree models (use_scaler=False): Median Impute + OneHotEncoder (không cần scaling).
-    """
-    num_cols = F1_NUM_COLS if feature_set == "F1" else F2_NUM_COLS
-    num_steps = [("imp", SimpleImputer(strategy="median"))]
-    if use_scaler:
-        num_steps.append(("scl", StandardScaler()))  # type: ignore
-
-    transformers = [
-        ("num", Pipeline(num_steps), num_cols),
-        ("cat", OneHotEncoder(sparse_output=False, handle_unknown="ignore"), CAT_COLS),
-    ]
-    if feature_set == "F2":
-        transformers.append(("cyc", SimpleImputer(strategy="median"), F2_CYC_COLS))
-
-    return ColumnTransformer(transformers=transformers, remainder="drop")
 
 
 def eval_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
@@ -59,25 +30,19 @@ def eval_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
 def main():
     df_split = pd.read_parquet(FINAL_DIR / "dataset_24h_split.parquet")
 
-    # Chỉ dùng Train và Validation (tuyệt đối không chạm vào Test ở bước Feature Selection)
     train_df = df_split[df_split["split"] == "train"].reset_index(drop=True)
     val_df = df_split[df_split["split"] == "val"].reset_index(drop=True)
 
     y_train = train_df[TARGET_COL].to_numpy()
     y_val = val_df[TARGET_COL].to_numpy()
 
-    results = []
-
-    # 1. Đánh giá Persistence Baseline: dự báo PM2.5(t+24h) = PM2.5(t)
-    pers_metrics = eval_metrics(y_val, val_df["pm2_5"].to_numpy())
-    results.append({
+    results = [{
         "Model": "Persistence (Baseline)",
         "Feature_Set": "None (PM2.5 at t)",
         "Num_Cols_After_OHE": 1,
-        **pers_metrics,
-    })
+        **eval_metrics(y_val, val_df["pm2_5"].to_numpy()),
+    }]
 
-    # 2. Cấu hình 3 thuật toán cơ sở (cố định tham số mặc định/khởi điểm để so sánh công bằng F1 vs F2)
     models_spec = [
         ("Ridge Regression", True, lambda: Ridge(alpha=1.0, random_state=42)),
         ("Random Forest", False, lambda: RandomForestRegressor(
@@ -100,9 +65,8 @@ def main():
 
             model = model_fn()
             model.fit(X_train, y_train)
-            y_pred = model.predict(X_val)
+            metrics = eval_metrics(y_val, model.predict(X_val))
 
-            metrics = eval_metrics(y_val, y_pred)
             row = {
                 "Model": model_name,
                 "Feature_Set": feat_set,
@@ -115,12 +79,14 @@ def main():
                 best_score = metrics["MAE"]
                 best_summary = {
                     **row,
+                    "need_scaler": need_scaler,
                     "feature_names": list(prep.get_feature_names_out()),
                 }
 
     df_results = pd.DataFrame(results).sort_values("MAE").reset_index(drop=True)
     out_csv = REPORTS_DIR / "03_feature_selection_val.csv"
     df_results.to_csv(out_csv, index=False)
+    joblib.dump(best_summary, FINAL_DIR / "selected_feature_config.joblib")
 
     print("\n================ KẾT QUẢ FEATURE SELECTION TRÊN VALIDATION ================")
     print(df_results.to_string(index=False))
@@ -128,10 +94,6 @@ def main():
         f"\n>>> CẤU HÌNH TỐT NHẤT (CHUYỂN SANG TUNING): {best_summary['Model']} + {best_summary['Feature_Set']} "
         f"(Val MAE = {best_summary['MAE']} µg/m³)"
     )
-
-    # Lưu cấu hình bộ đặc trưng chiến thắng để bước Tuning & Modeling nạp trực tiếp
-    joblib.dump(best_summary, FINAL_DIR / "selected_feature_config.joblib")
-    print(f">>> Đã lưu bảng kết quả tại: {out_csv}")
 
 
 if __name__ == "__main__":

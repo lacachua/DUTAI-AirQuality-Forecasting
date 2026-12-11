@@ -1,7 +1,12 @@
+# data/collection/feature_engineering.py
 from pathlib import Path
 import numpy as np
 import pandas as pd
-from config import LOCATIONS
+
+try:
+    from data.collection.config import LOCATIONS
+except ModuleNotFoundError:
+    from config import LOCATIONS
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DIR = BASE_DIR / "raw"
@@ -29,33 +34,25 @@ def build_features(df_panel: pd.DataFrame, include_target: bool = True) -> pd.Da
     for loc_id, group in df.groupby("location_id", sort=True):
         tz_name = LOCATIONS[loc_id]["timezone"]  # type: ignore
 
-        # =====================================================================
-        # BƯỚC 1: CLEAN DATA (Làm sạch cấu trúc lưới thời gian & ràng buộc vật lý)
-        # =====================================================================
-        # 1.1. Khử trùng lặp mốc thời gian và ép lên lưới 3h UTC liên tục của riêng thành phố
+        # 1. Khử trùng lặp mốc thời gian, ép lưới 3h UTC liên tục & chuẩn hóa vật lý PM10 >= PM2.5
         group = group.drop_duplicates("timestamp_utc").sort_values("timestamp_utc")
         grid = pd.date_range(group["timestamp_utc"].min(), group["timestamp_utc"].max(), freq="3h", tz="UTC")
         city = group.set_index("timestamp_utc").reindex(grid)
         city.index.name = "timestamp_utc"
         city["location_id"] = loc_id
 
-        # 1.2. Chuẩn hóa bất nhất vật lý chéo: bụi thô PM10 luôn bao hàm bụi mịn PM2.5 (PM10 >= PM2.5)
         invalid_pm_mask = city["pm10"] < city["pm2_5"]
         if invalid_pm_mask.any():
             city.loc[invalid_pm_mask, "pm10"] = city.loc[invalid_pm_mask, "pm2_5"]
             print(f"[Clean Data] {loc_id}: Đã chuẩn hóa {int(invalid_pm_mask.sum())} dòng có pm10 < pm2_5.")
 
-        # =====================================================================
-        # BƯỚC 2: FEATURE ENGINEERING (Đặc trưng lịch sử nhân quả & biến mục tiêu)
-        # =====================================================================
+        # 2. Đặc trưng lịch sử nhân quả & biến mục tiêu
         city["pm25_lag_24h"] = city["pm2_5"].shift(8)
         city["pm25_rolling_mean_24h"] = city["pm2_5"].rolling(window=8, min_periods=8).mean()
         if include_target:
             city[TARGET_COL] = city["pm2_5"].shift(-8)
 
-        # =====================================================================
-        # BƯỚC 3: CYCLICAL ENCODING (Chu kỳ thời gian địa phương & vector hướng gió)
-        # =====================================================================
+        # 3. Mã hóa chu kỳ thời gian địa phương & vector hướng gió
         city = city.reset_index()
         local_dt = city["timestamp_utc"].dt.tz_convert(tz_name)
         city["month_sin"] = np.sin(2 * np.pi * (local_dt.dt.month - 1) / 12)
