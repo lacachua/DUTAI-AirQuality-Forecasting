@@ -106,9 +106,21 @@ uv run jupyter lab
 | Method | Endpoint | Mô tả |
 |---|---|---|
 | `GET` | `/health` | Kiểm tra backend đang hoạt động |
-| `POST` | `/predict` | Endpoint dành cho chức năng dự báo |
+| `GET` | `/locations` | Trả metadata của 5 địa điểm |
+| `POST` | `/predict` | Trả prediction mẫu PM2.5 sau 24 giờ |
 
-Hiện tại `/predict` là placeholder và trả về HTTP `501` cho đến khi mô hình đã huấn luyện được kết nối với backend.
+`GET /locations` trả `location_id`, tên, tọa độ và múi giờ của từng địa điểm.
+
+Request `/predict` nhận `location_id` (`L01`–`L05`) và `timestamp_utc` ở UTC. Timestamp phải nằm trên lưới ba giờ (`00:00`, `03:00`, `06:00`, `09:00`, `12:00`, `15:00`, `18:00`, `21:00`); phút, giây và phần microsecond phải bằng 0. Hiện chưa giới hạn khoảng ngày.
+
+```json
+{
+  "location_id": "L01",
+  "timestamp_utc": "2026-12-05T03:00:00Z"
+}
+```
+
+Response `/predict` chứa timestamp đầu vào (`timestamp_utc`), `prediction_timestamp_utc` (timestamp đầu vào cộng 24 giờ), nồng độ PM2.5 dự báo (`pm2_5_ug_m3`, µg/m³), `confidence` (độ tin cậy trong khoảng 0–1) và `top_features` (danh sách `{ "feature": ..., "shap_value": ... }`). Hiện `confidence` và `top_features` là `null` vì API chưa sử dụng model thật; giá trị PM2.5 là mock cố định theo địa điểm. Request không hợp lệ, timestamp không đúng lưới UTC ba giờ, hoặc `location_id` không hỗ trợ trả về HTTP `422`.
 
 ## Dữ liệu và model
 

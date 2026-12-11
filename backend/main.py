@@ -1,9 +1,15 @@
 """Minimal FastAPI application for the project skeleton."""
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.schemas import PredictionRequest
+from backend.mock_data import MOCK_LOCATIONS
+from backend.predict import predict_air_quality
+from backend.schemas import (
+    LocationResponse,
+    PredictionRequest,
+    PredictionResponse,
+)
 from configs.settings import FRONTEND_ORIGIN
 
 
@@ -25,11 +31,18 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/predict", status_code=status.HTTP_501_NOT_IMPLEMENTED)
-def predict(_: PredictionRequest) -> None:
-    """Reserve the prediction route until a trained model is available."""
+@app.get("/locations", response_model=list[LocationResponse])
+def locations() -> list[LocationResponse]:
+    """Return metadata for all supported mock locations."""
 
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Prediction is not implemented yet.",
-    )
+    return [
+        LocationResponse.model_validate(location)
+        for location in MOCK_LOCATIONS
+    ]
+
+
+@app.post("/predict", response_model=PredictionResponse)
+def predict(request: PredictionRequest) -> PredictionResponse:
+    """Return the service's mock prediction for the requested location."""
+
+    return predict_air_quality(request.location_id, request.timestamp_utc)

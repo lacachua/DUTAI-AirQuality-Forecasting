@@ -10,6 +10,7 @@ shap>=0.46,<1
 joblib>=1.4,<2
 fastapi>=0.115,<1
 pydantic>=2.9,<3
+tzdata>=2024.1
 python-dotenv>=1,<2
 uvicorn[standard]>=0.32,<1
 jupyterlab>=4.3,<5
