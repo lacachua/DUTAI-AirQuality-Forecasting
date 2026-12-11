@@ -1,121 +1,116 @@
 from pathlib import Path
 import pandas as pd
-from config import LOCATIONS, AQ_VARIABLES, WEATHER_VARIABLES
+from config import *
 
-# Định nghĩa các đường dẫn
-BASE_DIR = Path(__file__).resolve().parent.parent
-RAW_DIR = BASE_DIR / "raw" / "csv_format"
-AUDIT_DIR = BASE_DIR / "reports" 
-AUDIT_DIR.mkdir(parents=True, exist_ok=True)
+# Khởi tạo thư mục đọc dữ liệu thô và lưu báo cáo (đồng bộ trực tiếp với fetch_data.py)
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+RAW_DIR = BASE_DIR / "data" / "raw" / "parquet_format"
+REPORTS_DIR = BASE_DIR / "reports" / "audit"
+REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
-# Hàm kiểm tra tính liên tục của cột timestamp_local trong DataFrame df
 def check_time_continuity(df: pd.DataFrame) -> dict:
-    """
-    Kiểm tra tính liên tục của cột timestamp_local trong DataFrame df.
-    Trả về dict với các thông tin:
-    - total_rows: tổng số dòng dữ liệu
-    - start_time / end_time: mốc thời gian đầu và cuối
-    - duplicate_timestamps: số lượng timestamp_local bị trùng lặp
-    - broken_3h_steps: số lượng bước thời gian không liên tục 3h
-    """
-    # Bắt buộc ép kiểu về datetime vì file CSV lưu thời gian dưới dạng chuỗi (string)
-    ts = pd.to_datetime(df["timestamp_local"])
+    """Kiểm tra tính liên tục, trùng lặp và sự đồng nhất của 8 mốc 3h chuẩn UTC."""
+    ts = pd.to_datetime(df["timestamp_utc"], utc=True)
+    valid_hours = {0, 3, 6, 9, 12, 15, 18, 21}
 
-    dups = int(ts.duplicated().sum())
-    time_diffs = ts.diff().dt.total_seconds().dropna()
-    gaps = int((time_diffs != 10800).sum())  # 10800 giây = 3 giờ
+    dup_count = int(ts.duplicated().sum())
+    broken_steps = int((ts.diff().dt.total_seconds().dropna() != 10800).sum())
+    off_grid = int((~ts.dt.hour.isin(valid_hours) | (ts.dt.minute != 0)).sum())
 
     return {
         "total_rows": len(df),
-        "start_time": str(ts.iloc[0]),
-        "end_time": str(ts.iloc[-1]),
-        "duplicate_timestamps": dups,
-        "broken_3h_steps": gaps,
+        "start_utc": str(ts.iloc[0]),
+        "end_utc": str(ts.iloc[-1]),
+        "dup_utc": dup_count,
+        "broken_3h_steps": broken_steps,
+        "off_grid_utc": off_grid,
     }
 
 
-# Hàm tính số lượng NaN liên tiếp dài nhất trong một cột
-def get_max_consecutive_nan(series: pd.Series) -> int:
-    """Hàm hỗ trợ tính số lượng NaN liên tiếp dài nhất trong một cột."""
+def max_consecutive_nan(series: pd.Series) -> int:
+    """Tính số lượng giá trị NaN liên tiếp dài nhất trong một cột."""
     is_na = series.isna()
     if not is_na.any():
         return 0
-    # Nhóm các chuỗi True/False liên tiếp và lấy tổng lớn nhất của nhóm True
-    groups = (~is_na).cumsum()
-    return int(is_na.groupby(groups).sum().max())
+    return int(is_na.groupby((~is_na).cumsum()).sum().max())
 
 
-# Hàm kiểm toán dữ liệu từng giờ của một thành phố, tính các chỉ số thống kê cơ bản cho từng biến.
-def audit_single_city(df: pd.DataFrame, loc_id: str, city_name: str) -> pd.DataFrame:
-    """
-    Kiểm toán dữ liệu từng giờ của một thành phố, tính các chỉ số thống kê cơ bản cho từng biến.
-    Trả về DataFrame với các cột: location_id, city, variable, missing_count, missing_pct, max_consec_nan, negative_count, min, median, mean, max, std.
-    """
-    # Tạo danh sách các biến cần kiểm toán
+def count_physical_errors(series: pd.Series, col_name: str) -> int:
+    """Đếm số giá trị vi phạm biên vật lý hợp lệ của từng biến."""
+    if col_name == "temperature_2m":
+        return int(((series < -60) | (series > 60)).sum())
+    if col_name == "relative_humidity_2m":
+        return int(((series < 0) | (series > 100)).sum())
+    if col_name == "wind_direction_10m":
+        return int(((series < 0) | (series > 360)).sum())
+    return int((series < 0).sum())
+
+
+def audit_city_variables(df: pd.DataFrame, loc_id: str, city_name: str) -> pd.DataFrame:
+    """Thống kê khuyết thiếu, lỗi vật lý và phân phối cơ bản cho từng biến của một thành phố."""
     variables = AQ_VARIABLES + WEATHER_VARIABLES
-    audit_data = []
+    rows = []
 
-    # Lặp qua từng biến và tính các chỉ số thống kê cơ bản
     for col in variables:
-        missing_count = df[col].isna().sum()
-        missing_pct = round((missing_count / len(df)) * 100, 2)
-        max_consec_nan = get_max_consecutive_nan(df[col])
-        negative_count = (df[col] < 0).sum() if col != 'temperature_2m' else 0
-        min_val = round(df[col].min(), 2)
-        median_val = round(df[col].median(), 2)
-        mean_val = round(df[col].mean(), 2)
-        max_val = round(df[col].max(), 2)
-        std_val = round(df[col].std(), 2)
+        s = df[col]
+        missing_count = int(s.isna().sum())
 
-        audit_data.append({
+        rows.append({
             "location_id": loc_id,
             "city": city_name,
             "variable": col,
             "missing_count": missing_count,
-            "missing_pct": missing_pct,
-            "max_consec_nan": max_consec_nan,
-            "negative_count": negative_count,
-            "min": min_val,
-            "median": median_val,
-            "mean": mean_val,
-            "max": max_val,
-            "std": std_val
+            "missing_pct": round((missing_count / len(df)) * 100, 2),
+            "max_consec_nan": max_consecutive_nan(s),
+            "physical_err": count_physical_errors(s, col),
+            "min": round(float(s.min()), 2),
+            "median": round(float(s.median()), 2),
+            "mean": round(float(s.mean()), 2),
+            "max": round(float(s.max()), 2),
+            "std": round(float(s.std()), 2),
         })
 
-    return pd.DataFrame(audit_data)
+    return pd.DataFrame(rows)
 
 
-# Hàm chính để kiểm toán dữ liệu từng giờ của tất cả các thành phố, in ra báo cáo sơ bộ và lưu báo cáo kiểm toán tổng hợp ra file CSV.
 def main():
-    all_audits = []
+    summary_rows = []
+    detail_list = []
 
     for loc_id, info in LOCATIONS.items():
-        city_slug = info["name"].lower().replace(" ", "")
-        raw_path = RAW_DIR / f"{loc_id}_{city_slug}.csv"
-        df = pd.read_csv(raw_path, parse_dates=["timestamp_local"])
+        city_name = info["name"]
+        raw_path = RAW_DIR / f"{loc_id}_{city_name}.parquet"
+        df = pd.read_parquet(raw_path)
 
-        cont_report = check_time_continuity(df)
-        pm_cross_err = int((df["pm10"] < df["pm2_5"]).sum())
+        # 1. Kiểm tra trục thời gian UTC và các chỉ số từng biến
+        time_info = check_time_continuity(df)
+        var_df = audit_city_variables(df, loc_id, city_name)
+        detail_list.append(var_df)
 
-        # In ra báo cáo sơ bộ kiểm toán dữ liệu cho từng thành phố
-        print(f"\n================ KIỂM TOÁN SƠ BỘ: {loc_id} ({info['name']}) ================")
-        print(f"- Tổng số dòng dữ liệu             : {cont_report['total_rows']}")
-        print(f"- Mốc thời gian đầu                : {cont_report['start_time']}")
-        print(f"- Mốc thời gian cuối               : {cont_report['end_time']}")
-        print(f"- Số dòng timestamp trùng lặp      : {cont_report['duplicate_timestamps']}")
-        print(f"- Số bước thời gian 3h bị gián đoạn: {cont_report['broken_3h_steps']}")
-        print(f"- Số dòng pm10 < pm2_5             : {pm_cross_err} ({pm_cross_err / len(df) * 100:.2f}%)")
+        # 2. Tổng hợp kết quả toàn vẹn của thành phố
+        pm_cross = int((df["pm10"] < df["pm2_5"]).sum())
+        summary_rows.append({
+            "location_id": loc_id,
+            "city": city_name,
+            **time_info,
+            "total_nan": int(var_df["missing_count"].sum()),
+            "physical_err": int(var_df["physical_err"].sum()),
+            "pm10_lt_pm25": pm_cross,
+        })
 
-        city_audit_df = audit_single_city(df, loc_id, info["name"])
-        print(city_audit_df.to_string(index=False))
-        all_audits.append(city_audit_df)
+    df_summary = pd.DataFrame(summary_rows)
+    df_detail = pd.concat(detail_list, ignore_index=True)
 
-    # Xuất toàn bộ bảng kiểm toán 5 thành phố ra 1 file CSV tổng hợp
-    summary_df = pd.concat(all_audits, ignore_index=True)
-    out_csv = AUDIT_DIR / "raw_data_audit_5cities.csv"
-    summary_df.to_csv(out_csv, index=False)
-    print(f"\n>>> Đã lưu báo cáo kiểm toán tổng hợp tại: {out_csv}")
+    print("\n================ TỔNG QUAN TOÀN VẸN 5 THÀNH PHỐ ================")
+    print(df_summary.to_string(index=False))
+
+    print("\n================ CHI TIẾT THỐNG KÊ THEO BIẾN ================")
+    print(df_detail.to_string(index=False))
+
+    df_summary.to_csv(REPORTS_DIR / "01_integrity_summary.csv", index=False)
+    df_detail.to_csv(REPORTS_DIR / "02_variable_audit_detail.csv", index=False)
+    print(f"\n>>> Đã lưu báo cáo kiểm toán tại: {REPORTS_DIR}")
 
 
 if __name__ == "__main__":
