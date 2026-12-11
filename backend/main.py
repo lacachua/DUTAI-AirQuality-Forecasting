@@ -1,4 +1,6 @@
 """Minimal FastAPI application for the project skeleton."""
+from backend.history import router as history_router
+from backend.statistics import router as statistics_router
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,6 +16,8 @@ from configs.settings import FRONTEND_ORIGIN
 
 
 app = FastAPI(title="Air Quality Forecasting API", version="0.1.0")
+app.include_router(history_router)
+app.include_router(statistics_router)
 
 app.add_middleware(
     CORSMiddleware,
