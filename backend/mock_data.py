@@ -42,8 +42,8 @@ class MockHistoryRecord(MockHistoryFeatures):
     month_cos: float
     hour_sin: float
     hour_cos: float
-    wind_direction_sin: float
-    wind_direction_cos: float
+    wind_dir_sin: float
+    wind_dir_cos: float
 
 
 MOCK_LOCATIONS: list[dict[str, str | float]] = [
@@ -161,8 +161,8 @@ def _build_mock_history() -> list[MockHistoryRecord]:
                     "month_cos": cos(month_angle),
                     "hour_sin": sin(hour_angle),
                     "hour_cos": cos(hour_angle),
-                    "wind_direction_sin": sin(wind_direction_angle),
-                    "wind_direction_cos": cos(wind_direction_angle),
+                    "wind_dir_sin": sin(wind_direction_angle),
+                    "wind_dir_cos": cos(wind_direction_angle),
                 }
             )
     return records

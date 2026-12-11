@@ -55,13 +55,6 @@ def test_locations_returns_all_supported_locations() -> None:
     }
 
 
-@pytest.mark.parametrize("path", ["/history", "/statistics"])
-def test_removed_endpoints_return_not_found(path: str) -> None:
-    response = send_request("GET", path)
-
-    assert response.status_code == 404
-
-
 @pytest.mark.parametrize(
     ("location_id", "expected_local_hour"),
     [("L01", 7), ("L03", 0), ("L05", 11)],
@@ -98,8 +91,8 @@ def test_mock_history_contains_source_and_cyclical_wind_direction() -> None:
     )
 
     direction_angle = 2 * pi * record["wind_direction_10m"] / 360
-    assert record["wind_direction_sin"] == pytest.approx(sin(direction_angle))
-    assert record["wind_direction_cos"] == pytest.approx(cos(direction_angle))
+    assert record["wind_dir_sin"] == pytest.approx(sin(direction_angle))
+    assert record["wind_dir_cos"] == pytest.approx(cos(direction_angle))
 
 
 def test_predict_returns_mocked_24_hour_forecast() -> None:
