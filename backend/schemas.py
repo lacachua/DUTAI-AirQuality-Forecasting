@@ -66,3 +66,62 @@ class LocationResponse(BaseModel):
     latitude: float
     longitude: float
     timezone: str
+
+class HistoryRecordResponse(BaseModel):
+    """One historical observation."""
+
+    location_id: LocationId
+    timestamp_utc: AwareDatetime
+    timestamp_local: datetime
+
+    pm2_5: float
+    pm10: float
+    carbon_monoxide: float
+    nitrogen_dioxide: float
+    sulphur_dioxide: float
+    ozone: float
+    temperature_2m: float
+    relative_humidity_2m: float
+    wind_speed_10m: float
+    wind_direction_10m: float
+    precipitation: float
+    pm25_lag_24h: float
+    pm25_rolling_mean_24h: float
+
+    month_sin: float
+    month_cos: float
+    hour_sin: float
+    hour_cos: float
+    wind_dir_sin: float
+    wind_dir_cos: float
+
+
+class HistoryResponse(BaseModel):
+    """Paginated history API response."""
+
+    location_id: LocationId
+    total: int
+    limit: int
+    offset: int
+    records: list[HistoryRecordResponse]
+
+
+class VariableStatistics(BaseModel):
+    """Statistics for one selected variable."""
+
+    count: int
+    mean: float | None
+    min: float | None
+    max: float | None
+    std: float | None
+
+
+class StatisticsResponse(BaseModel):
+    """Statistics API response."""
+
+    location_id: LocationId
+    total_records: int
+    start: AwareDatetime
+    end: AwareDatetime
+    statistics: dict[str, VariableStatistics]
+

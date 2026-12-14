@@ -1,25 +1,39 @@
-"""Statistics API using the shared sample history dataset."""
+"""Statistics API using the shared mock history dataset."""
 
-from typing import List, Optional
+from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
 from backend.history import DATA_VARIABLES, filter_history
-
+from backend.schemas import StatisticsResponse
 router = APIRouter(tags=["Statistics"])
 
+# Wind direction is raw directional data, not a variable for these statistics.
+STATISTICS_VARIABLES = tuple(
+    variable
+    for variable in DATA_VARIABLES
+    if variable != "wind_direction_10m"
+)
 
-@router.get("/statistics")
+
+@router.get("/statistics", response_model=StatisticsResponse)
 def get_statistics(
     location_id: str = Query(..., description="Location ID, e.g. L02"),
-    start: Optional[str] = Query(None, description="Local start time"),
-    end: Optional[str] = Query(None, description="Local end time"),
-    variables: Optional[List[str]] = Query(
+    start: Optional[str] = Query(
+        None,
+        description="UTC start timestamp in ISO 8601 format",
+    ),
+    end: Optional[str] = Query(
+        None,
+        description="UTC end timestamp in ISO 8601 format",
+    ),
+    variables: Optional[list[str]] = Query(
         None,
         description="Variables to calculate, e.g. pm2_5 and pm10",
     ),
 ):
     """Calculate count, mean, min, max and sample standard deviation."""
+
     records = filter_history(location_id, start, end)
 
     if not records:
@@ -28,8 +42,13 @@ def get_statistics(
             detail="No records found for the selected filters.",
         )
 
-    selected = variables or list(DATA_VARIABLES)
-    invalid = [name for name in selected if name not in DATA_VARIABLES]
+    selected = variables if variables is not None else list(STATISTICS_VARIABLES)
+
+    invalid = [
+        name for name in selected
+        if name not in STATISTICS_VARIABLES
+    ]
+
     if invalid:
         raise HTTPException(
             status_code=422,
@@ -37,6 +56,7 @@ def get_statistics(
         )
 
     result = {}
+
     for name in selected:
         values = [
             float(record[name])
@@ -46,13 +66,20 @@ def get_statistics(
 
         if not values:
             result[name] = {
-                "count": 0, "mean": None, "min": None, "max": None, "std": None
+                "count": 0,
+                "mean": None,
+                "min": None,
+                "max": None,
+                "std": None,
             }
             continue
 
         mean_value = sum(values) / len(values)
+
         if len(values) > 1:
-            variance = sum((value - mean_value) ** 2 for value in values) / (len(values) - 1)
+            variance = sum(
+                (value - mean_value) ** 2 for value in values
+            ) / (len(values) - 1)
             std_value = variance ** 0.5
         else:
             std_value = None
@@ -68,7 +95,7 @@ def get_statistics(
     return {
         "location_id": location_id,
         "total_records": len(records),
-        "start": records[0]["timestamp_local"],
-        "end": records[-1]["timestamp_local"],
+        "start": records[0]["timestamp_utc"],
+        "end": records[-1]["timestamp_utc"],
         "statistics": result,
     }

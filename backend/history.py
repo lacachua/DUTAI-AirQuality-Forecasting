@@ -1,13 +1,15 @@
-"""History API using sample data for the initial backend stage."""
 
-from datetime import datetime, timedelta
-from typing import Optional
+"""History API using the shared mock dataset."""
+
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query
 
-router = APIRouter(tags=["History"])
+from backend.mock_data import MOCK_HISTORY
+from data.collection.config import LOCATIONS
+from backend.schemas import HistoryResponse
 
-LOCATION_IDS = ("L01", "L02", "L03", "L04", "L05")
+router = APIRouter(tags=["History"])
 
 DATA_VARIABLES = (
     "pm2_5",
@@ -24,74 +26,43 @@ DATA_VARIABLES = (
 )
 
 
-def _make_sample_history() -> list[dict]:
-    """Create 24 deterministic 3-hourly records for each location."""
-    rows = []
-    first_timestamp = datetime(2026, 1, 1, 0, 0, 0)
-
-    for location_index, location_id in enumerate(LOCATION_IDS):
-        for index in range(24):
-            timestamp = first_timestamp + timedelta(hours=3 * index)
-            rows.append(
-                {
-                    "location_id": location_id,
-                    "timestamp_local": timestamp.strftime("%Y-%m-%d %H:%M:%S"),
-                    "timestamp_utc": (
-                        timestamp - timedelta(hours=7)
-                    ).strftime("%Y-%m-%d %H:%M:%S"),
-                    "pm2_5": round(15 + location_index * 5 + index * 0.5, 2),
-                    "pm10": round(25 + location_index * 5 + index * 0.7, 2),
-                    "carbon_monoxide": round(300 + location_index * 20 + index, 2),
-                    "nitrogen_dioxide": round(10 + location_index * 2 + index * 0.2, 2),
-                    "sulphur_dioxide": round(5 + location_index + index * 0.1, 2),
-                    "ozone": round(30 + location_index * 3 + index * 0.4, 2),
-                    "temperature_2m": round(20 + location_index + index * 0.1, 2),
-                    "relative_humidity_2m": round(60 + index * 0.3, 2),
-                    "wind_speed_10m": round(3 + index * 0.1, 2),
-                    "wind_direction_10m": float(180 + index),
-                    "precipitation": round(0.1 * (index % 5), 2),
-                }
-            )
-    return rows
-
-
-# Shared sample records. After D03, this data source can be replaced by the real panel.
-SAMPLE_HISTORY = _make_sample_history()
-
-
-def _parse_local_time(value: Optional[str], field_name: str):
+def _parse_utc_time(value: str | None, field_name: str):
+    """Parse an optional timezone-aware UTC timestamp."""
     if value is None:
         return None
+
     try:
-        parsed = datetime.fromisoformat(value)
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError as exc:
         raise HTTPException(
             status_code=422,
-            detail=f"Invalid {field_name} timestamp. Use YYYY-MM-DD HH:MM:SS.",
+            detail=f"Invalid {field_name} timestamp. Use ISO 8601 format.",
         ) from exc
 
-    if parsed.tzinfo is not None:
+    if parsed.tzinfo is None or parsed.utcoffset() != timedelta(0):
         raise HTTPException(
             status_code=422,
-            detail=f"{field_name} must be a local timestamp without timezone offset.",
+            detail=f"{field_name} must be a timezone-aware UTC timestamp.",
         )
-    return parsed
+
+    return parsed.astimezone(timezone.utc)
 
 
 def filter_history(
     location_id: str,
-    start: Optional[str] = None,
-    end: Optional[str] = None,
+    start: str | None = None,
+    end: str | None = None,
 ) -> list[dict]:
-    """Return sample records filtered by location and local time range."""
-    if location_id not in LOCATION_IDS:
+    """Filter shared mock history by location and UTC time range."""
+
+    if location_id not in LOCATIONS:
         raise HTTPException(
             status_code=404,
             detail=f"Unknown location_id: {location_id}",
         )
 
-    start_time = _parse_local_time(start, "start")
-    end_time = _parse_local_time(end, "end")
+    start_time = _parse_utc_time(start, "start")
+    end_time = _parse_utc_time(end, "end")
 
     if start_time is not None and end_time is not None and start_time > end_time:
         raise HTTPException(
@@ -100,34 +71,46 @@ def filter_history(
         )
 
     filtered = []
-    for record in SAMPLE_HISTORY:
+
+    for record in MOCK_HISTORY:
         if record["location_id"] != location_id:
             continue
 
-        record_time = datetime.fromisoformat(record["timestamp_local"])
+        record_time = record["timestamp_utc"]
+
         if start_time is not None and record_time < start_time:
             continue
+
         if end_time is not None and record_time > end_time:
             continue
+
         filtered.append(record)
 
-    return filtered
+    return sorted(filtered, key=lambda record: record["timestamp_utc"])
 
 
-@router.get("/history")
+@router.get("/history", response_model=HistoryResponse)
 def get_history(
     location_id: str = Query(..., description="Location ID, e.g. L02"),
-    start: Optional[str] = Query(None, description="Local start time"),
-    end: Optional[str] = Query(None, description="Local end time"),
+    start: str | None = Query(
+        None,
+        description="UTC start timestamp in ISO 8601 format",
+    ),
+    end: str | None = Query(
+        None,
+        description="UTC end timestamp in ISO 8601 format",
+    ),
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
 ):
-    """Get history records with time filtering and pagination."""
+    """Get history records with UTC time filtering and pagination."""
+
     records = filter_history(location_id, start, end)
+
     return {
         "location_id": location_id,
         "total": len(records),
         "limit": limit,
         "offset": offset,
-        "records": records[offset : offset + limit],
+        "records": records[offset: offset + limit],
     }
