@@ -1,3 +1,4 @@
+
 """Pydantic schemas for the API contract."""
 
 from datetime import datetime, timedelta, timezone
@@ -67,6 +68,7 @@ class LocationResponse(BaseModel):
     longitude: float
     timezone: str
 
+
 class HistoryRecordResponse(BaseModel):
     """One historical observation."""
 
@@ -124,4 +126,3 @@ class StatisticsResponse(BaseModel):
     start: AwareDatetime
     end: AwareDatetime
     statistics: dict[str, VariableStatistics]
-
