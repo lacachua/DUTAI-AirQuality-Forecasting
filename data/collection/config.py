@@ -31,11 +31,13 @@ LOCATIONS = {
     },
 }
 
-API_START_DATE = "2022-10-31"
-API_END_DATE = "2026-11-01"
+# Tải từ 30/10/2022 UTC để đủ 22h, 23h tính tổng lượng mưa 3h cho mốc 31/10 00:00 UTC
+API_START_DATE = "2022-10-30"
+API_END_DATE = "2026-10-31"
 
-TARGET_START_LOCAL = "2022-11-01 00:00:00"
-TARGET_END_LOCAL = "2026-10-31 21:00:00"
+# Khung dữ liệu giữ lại ngày 31/10/2022 UTC làm buffer tạo lag/rolling (1.462 ngày * 8 = 11.696 dòng/TP)
+TARGET_START_LOCAL = "2022-10-31 00:00:00+00:00"
+TARGET_END_LOCAL = "2026-10-31 21:00:00+00:00"
 
 AQ_API_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 WEATHER_API_URL = "https://archive-api.open-meteo.com/v1/archive"
