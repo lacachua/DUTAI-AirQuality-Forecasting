@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from src.preprocessing import (
+    F1_CYC_COLS,
     F1_NUM_COLS,
     F2_CYC_COLS,
     F2_NUM_COLS,
@@ -45,13 +46,26 @@ def test_get_feature_columns_for_f1_and_f2() -> None:
     f1_cols = get_feature_columns("F1")
     f2_cols = get_feature_columns("F2")
 
-    assert f1_cols == [*F1_NUM_COLS, "location_id"]
-    assert len(f1_cols) == 11
+    assert f1_cols == [*F1_NUM_COLS, *F1_CYC_COLS, "location_id"]
+    assert len(f1_cols) == 13
     assert f2_cols == [*F2_NUM_COLS, *F2_CYC_COLS, "location_id"]
     assert len(f2_cols) == 19
 
     with pytest.raises(ValueError):
         get_feature_columns("F3")
+
+
+def test_prepare_features_and_target_for_f1_includes_wind_direction() -> None:
+    df = _make_sample_split_df()
+    train_df, val_df, _ = get_split_dataframes(df)
+
+    bundle = prepare_features_and_target(train_df, val_df, feature_set="F1", use_scaler=True)
+
+    assert bundle["X_train"].shape == (3, 17)
+    assert bundle["X_val"].shape == (2, 17)
+    assert len(bundle["feature_names"]) == 17
+    assert bundle["feature_names"][10:12] == F1_CYC_COLS
+    assert np.allclose(bundle["X_train"][:, 10:12], train_df[F1_CYC_COLS].to_numpy())
 
 
 def test_get_split_dataframes_separates_splits() -> None:
