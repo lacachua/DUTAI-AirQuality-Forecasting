@@ -8,6 +8,7 @@ import pandas as pd
 from configs.settings import DATASET_SPLIT_PATH
 from data.collection.preprocessing import (
     CAT_COLS,
+    F1_CYC_COLS,
     F1_NUM_COLS,
     F2_CYC_COLS,
     F2_NUM_COLS,
@@ -20,7 +21,7 @@ from data.collection.split_data import SPLIT_RANGES
 def get_feature_columns(feature_set: str = "F2") -> list[str]:
     """Return raw input feature column names for F1 or F2 before encoding."""
     if feature_set == "F1":
-        return [*F1_NUM_COLS, *CAT_COLS]
+        return [*F1_NUM_COLS, *F1_CYC_COLS, *CAT_COLS]
     if feature_set == "F2":
         return [*F2_NUM_COLS, *F2_CYC_COLS, *CAT_COLS]
     raise ValueError(f"feature_set không hợp lệ: {feature_set}. Chỉ nhận 'F1' hoặc 'F2'.")
@@ -71,6 +72,7 @@ def prepare_features_and_target(
 
 __all__ = [
     "CAT_COLS",
+    "F1_CYC_COLS",
     "F1_NUM_COLS",
     "F2_CYC_COLS",
     "F2_NUM_COLS",
