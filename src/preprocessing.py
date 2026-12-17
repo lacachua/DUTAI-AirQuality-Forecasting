@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from configs.settings import DATASET_SPLIT_PATH
@@ -62,12 +63,43 @@ def prepare_features_and_target(
         "y_train": train_df[TARGET_COL].to_numpy(),
         "X_val": preprocessor.transform(val_df),
         "y_val": val_df[TARGET_COL].to_numpy(),
+        "val_metadata": val_df[["location_id", "timestamp_utc"]].reset_index(drop=True),
         "feature_names": list(preprocessor.get_feature_names_out()),
     }
     if test_df is not None:
         result["X_test"] = preprocessor.transform(test_df)
         result["y_test"] = test_df[TARGET_COL].to_numpy()
     return result
+
+
+def assert_validation_alignment(
+    val_df: pd.DataFrame,
+    *prepared_results: dict[str, Any],
+) -> None:
+    """Raise if prepared validation data no longer matches the shared validation rows."""
+    expected_metadata = val_df[["location_id", "timestamp_utc"]].reset_index(drop=True)
+    expected_target = val_df[TARGET_COL].to_numpy()
+
+    if not prepared_results:
+        raise ValueError("Cần ít nhất một bộ dữ liệu đã chuẩn bị để kiểm tra Validation.")
+
+    for result in prepared_results:
+        val_metadata = result.get("val_metadata")
+        if (
+            not isinstance(val_metadata, pd.DataFrame)
+            or not val_metadata.reset_index(drop=True).equals(expected_metadata)
+        ):
+            raise ValueError("Các feature set phải dùng cùng mẫu Validation theo thứ tự.")
+
+        X_val = result.get("X_val")
+        if X_val is None or X_val.shape[0] != len(expected_metadata):
+            raise ValueError("Số dòng X_val không khớp với mẫu Validation dùng chung.")
+
+        y_val = result.get("y_val")
+        if y_val is None or not np.array_equal(
+            np.asarray(y_val), expected_target, equal_nan=True
+        ):
+            raise ValueError("y_val không khớp với target của mẫu Validation dùng chung.")
 
 
 __all__ = [
@@ -78,6 +110,7 @@ __all__ = [
     "F2_NUM_COLS",
     "SPLIT_RANGES",
     "TARGET_COL",
+    "assert_validation_alignment",
     "build_preprocessor",
     "get_feature_columns",
     "get_split_dataframes",
