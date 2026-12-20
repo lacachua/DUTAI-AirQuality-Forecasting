@@ -16,6 +16,8 @@ export const DEFAULT_HOUR_UTC = "06:00";
 export const DEFAULT_REFERENCE_UTC = "2025-01-01T06:00:00Z";
 export const MOCK_HISTORY_START_UTC = "2025-01-01T00:00:00Z";
 export const MOCK_HISTORY_END_UTC = "2025-01-01T06:00:00Z";
+export const HISTORY_WINDOW_DAYS = 7;
+export const HISTORY_PAGE_LIMIT = 1000;
 
 const LOCATION_DISPLAY_NAMES = {
   L01: "Hà Nội",
@@ -398,4 +400,77 @@ export function buildHistorySegments(plottedPoints, expectedStepHours = 3) {
   }
 
   return segments;
+}
+
+/**
+ * Builds an inclusive UTC window covering the last `days` days up to referenceTimestampUtc.
+ * Example (days = 7): [t - 168h, t].
+ */
+export function buildRecentHistoryWindow(
+  referenceTimestampUtc,
+  days = HISTORY_WINDOW_DAYS,
+) {
+  const end = addHoursUtc(referenceTimestampUtc, 0);
+  if (!end) return null;
+  const start = addHoursUtc(end, -days * 24);
+  if (!start) return null;
+  return { start, end };
+}
+
+/**
+ * Fetches history within the recent UTC window ending at referenceTimestampUtc.
+ * If the response reports more records than one page allows (e.g. total > 1000),
+ * fetches the tail page so the newest records up to `t` are returned instead of
+ * the oldest 1000 rows.
+ */
+export async function fetchLatestHistoryWindow(
+  fetchPage,
+  {
+    locationId,
+    referenceTimestampUtc,
+    windowDays = HISTORY_WINDOW_DAYS,
+    limit = HISTORY_PAGE_LIMIT,
+    signal,
+  },
+) {
+  const window = buildRecentHistoryWindow(referenceTimestampUtc, windowDays);
+  const start = window?.start;
+  const end = window?.end || referenceTimestampUtc;
+
+  const firstPayload = await fetchPage(
+    { locationId, start, end, limit, offset: 0 },
+    { signal },
+  );
+
+  const firstRaw = Array.isArray(firstPayload?.records)
+    ? firstPayload.records
+    : [];
+  const total =
+    typeof firstPayload?.total === "number"
+      ? firstPayload.total
+      : firstRaw.length;
+  const effectiveLimit =
+    typeof firstPayload?.limit === "number" && firstPayload.limit > 0
+      ? Math.min(limit, firstPayload.limit)
+      : limit;
+
+  let chosenRaw = firstRaw;
+  if (total > effectiveLimit) {
+    const tailOffset = Math.max(0, total - effectiveLimit);
+    const tailPayload = await fetchPage(
+      { locationId, start, end, limit: effectiveLimit, offset: tailOffset },
+      { signal },
+    );
+    chosenRaw = Array.isArray(tailPayload?.records)
+      ? tailPayload.records
+      : [];
+  }
+
+  const records = normalizeHistoryRecords(chosenRaw, end);
+  return {
+    records,
+    total,
+    start: start || null,
+    end,
+  };
 }

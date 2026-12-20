@@ -12,13 +12,13 @@ import {
   DEFAULT_LOCATION_ID,
   DEFAULT_REFERENCE_UTC,
   addHoursUtc,
+  fetchLatestHistoryWindow,
   findRecordAtTimestamp,
   formatLocationShort,
   getLocalDateAndTimeParts,
   getLocalGridOptionsForDate,
   isOnThreeHourUtcGrid,
   isValidUtcDateString,
-  normalizeHistoryRecords,
 } from "../features/forecast/forecastUtils.js";
 import "../features/forecast/forecast.css";
 
@@ -99,18 +99,18 @@ export default function Forecast() {
       total: 0,
     });
 
-    fetchHistory(
-      { locationId, end: timestampUtc, limit: 1000, offset: 0 },
-      { signal: controller.signal },
-    )
-      .then((payload) => {
+    fetchLatestHistoryWindow(fetchHistory, {
+      locationId,
+      referenceTimestampUtc: timestampUtc,
+      signal: controller.signal,
+    })
+      .then(({ records, total }) => {
         if (reqId !== historyReqIdRef.current) return;
-        const records = normalizeHistoryRecords(payload?.records, timestampUtc);
         setHistoryState({
           loading: false,
           error: null,
           records,
-          total: typeof payload?.total === "number" ? payload.total : records.length,
+          total,
         });
       })
       .catch((err) => {

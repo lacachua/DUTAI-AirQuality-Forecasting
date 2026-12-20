@@ -2,9 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  HISTORY_PAGE_LIMIT,
+  HISTORY_WINDOW_DAYS,
   addHoursUtc,
   buildHistorySegments,
+  buildRecentHistoryWindow,
   buildUtcTimestamp,
+  fetchLatestHistoryWindow,
   findRecordAtTimestamp,
   formatInTimezoneDisplay,
   formatLocalMockWindow,
@@ -133,4 +137,147 @@ test("formatting helpers handle null values and matching timestamps", () => {
     )?.pm2_5,
     21.1,
   );
+});
+
+function makeHourlySeries(count, startIso = "2025-01-01T00:00:00Z", stepHours = 3) {
+  const baseMs = Date.parse(startIso);
+  return Array.from({ length: count }, (_, idx) => ({
+    location_id: "L02",
+    timestamp_utc: new Date(baseMs + idx * stepHours * 3600 * 1000)
+      .toISOString()
+      .replace(".000Z", "Z"),
+    pm2_5: Number((10 + (idx % 30) * 0.5).toFixed(2)),
+  }));
+}
+
+test("buildRecentHistoryWindow computes exact 7-day UTC window across boundaries", () => {
+  assert.equal(HISTORY_WINDOW_DAYS, 7);
+  assert.deepEqual(buildRecentHistoryWindow("2025-01-03T06:00:00Z"), {
+    start: "2024-12-27T06:00:00Z",
+    end: "2025-01-03T06:00:00Z",
+  });
+  assert.deepEqual(buildRecentHistoryWindow("2024-03-01T00:00:00Z"), {
+    start: "2024-02-23T00:00:00Z",
+    end: "2024-03-01T00:00:00Z",
+  });
+  assert.equal(buildRecentHistoryWindow("invalid-timestamp"), null);
+});
+
+test("fetchLatestHistoryWindow makes a single request when total <= 1000", async () => {
+  const dataset = makeHourlySeries(57, "2025-01-01T00:00:00Z", 3);
+  const referenceTimestampUtc = dataset[dataset.length - 1].timestamp_utc;
+  const calls = [];
+
+  const result = await fetchLatestHistoryWindow(
+    async (params) => {
+      calls.push(params);
+      return {
+        location_id: params.locationId,
+        total: dataset.length,
+        limit: params.limit,
+        offset: params.offset,
+        records: dataset.slice(params.offset, params.offset + params.limit),
+      };
+    },
+    { locationId: "L02", referenceTimestampUtc },
+  );
+
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0], {
+    locationId: "L02",
+    start: addHoursUtc(referenceTimestampUtc, -7 * 24),
+    end: referenceTimestampUtc,
+    limit: HISTORY_PAGE_LIMIT,
+    offset: 0,
+  });
+  assert.equal(result.total, 57);
+  assert.equal(result.records.length, 57);
+  assert.equal(result.records[56].timestamp_utc, referenceTimestampUtc);
+});
+
+test("fetchLatestHistoryWindow fetches tail page when total > 1000 instead of oldest 1000", async () => {
+  const dataset = makeHourlySeries(1500, "2024-06-01T00:00:00Z", 3);
+  const referenceTimestampUtc = dataset[dataset.length - 1].timestamp_utc;
+  const calls = [];
+
+  const result = await fetchLatestHistoryWindow(
+    async (params) => {
+      calls.push(params);
+      return {
+        location_id: params.locationId,
+        total: dataset.length,
+        limit: params.limit,
+        offset: params.offset,
+        records: dataset.slice(params.offset, params.offset + params.limit),
+      };
+    },
+    { locationId: "L02", referenceTimestampUtc },
+  );
+
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].offset, 0);
+  assert.equal(calls[0].limit, 1000);
+  assert.equal(calls[1].offset, 500);
+  assert.equal(calls[1].limit, 1000);
+  assert.equal(result.total, 1500);
+  assert.equal(result.records.length, 1000);
+  assert.equal(result.records[0].timestamp_utc, dataset[500].timestamp_utc);
+  assert.equal(result.records[999].timestamp_utc, referenceTimestampUtc);
+});
+
+test("fetchLatestHistoryWindow handles full 4-year dataset (>10000 records) and server-capped limit", async () => {
+  const totalRecords = 11696;
+  const dataset = makeHourlySeries(totalRecords, "2022-10-31T00:00:00Z", 3);
+  const referenceTimestampUtc = dataset[dataset.length - 1].timestamp_utc;
+  const calls = [];
+
+  // Simulate backend capping page size at 500 while client asks for 1000
+  const result = await fetchLatestHistoryWindow(
+    async (params) => {
+      calls.push(params);
+      const serverLimit = Math.min(params.limit, 500);
+      return {
+        location_id: params.locationId,
+        total: dataset.length,
+        limit: serverLimit,
+        offset: params.offset,
+        records: dataset.slice(params.offset, params.offset + serverLimit),
+      };
+    },
+    { locationId: "L01", referenceTimestampUtc },
+  );
+
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].limit, 500);
+  assert.equal(calls[1].offset, totalRecords - 500);
+  assert.equal(result.records.length, 500);
+  assert.equal(
+    result.records[0].timestamp_utc,
+    dataset[totalRecords - 500].timestamp_utc,
+  );
+  assert.equal(result.records[499].timestamp_utc, referenceTimestampUtc);
+});
+
+test("fetchLatestHistoryWindow makes only one request at exact boundary total === 1000", async () => {
+  const dataset = makeHourlySeries(1000, "2024-08-01T00:00:00Z", 3);
+  const referenceTimestampUtc = dataset[dataset.length - 1].timestamp_utc;
+  let callCount = 0;
+
+  const result = await fetchLatestHistoryWindow(
+    async (params) => {
+      callCount += 1;
+      return {
+        location_id: params.locationId,
+        total: dataset.length,
+        limit: params.limit,
+        offset: params.offset,
+        records: dataset.slice(params.offset, params.offset + params.limit),
+      };
+    },
+    { locationId: "L03", referenceTimestampUtc },
+  );
+
+  assert.equal(callCount, 1);
+  assert.equal(result.records.length, 1000);
+  assert.equal(result.records[999].timestamp_utc, referenceTimestampUtc);
 });
