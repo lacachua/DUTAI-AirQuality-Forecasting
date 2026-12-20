@@ -402,82 +402,97 @@ export default function Forecast() {
 
   return (
     <div className="forecast-page">
-      <section className="fc-hero" aria-label="Dự báo chất lượng không khí">
-        <div className="fc-hero-top">
-          <div className="fc-city-block">
+      <header className="fc-page-header">
+        <div className="fc-city-block">
+          <div className="fc-city-row">
+            <svg
+              className="fc-city-pin"
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+              <circle cx="12" cy="10" r="2.8" />
+            </svg>
             <h1 className="fc-city-title">
               {displayedCityName || "Dự báo không khí"}
             </h1>
-            <p className="fc-city-subtitle">
-              Chất lượng không khí PM2.5 và dự báo cho 24 giờ tiếp theo
-            </p>
           </div>
-          <span className="fc-sim-label">
-            <span className="fc-sim-dot" aria-hidden="true" />
-            Dữ liệu mô phỏng
-          </span>
+          <p className="fc-city-subtitle">
+            Chất lượng không khí PM2.5 và dự báo cho 24 giờ tiếp theo
+          </p>
         </div>
+        <span className="fc-sim-label">
+          <span className="fc-sim-dot" aria-hidden="true" />
+          Dữ liệu mô phỏng
+        </span>
+      </header>
 
-        <ForecastFilters
-          locations={locations}
-          locationsLoading={locationsLoading}
-          locationsError={locationsError}
-          filters={draftFilters}
-          timeOptions={timeOptions}
-          selectedUtcIso={draftFilters.utcIso}
-          submittedCityName={formatLocationShort(submittedLocation)}
-          submittedTimestampUtc={submittedRequest?.timestampUtc || null}
-          submittedTimezone={submittedLocation?.timezone || null}
-          validationErrors={validationErrors}
-          isSubmitting={isSubmitting}
-          hasPendingChanges={hasPendingChanges}
-          onLocationChange={handleLocationChange}
-          onDateChange={handleDateChange}
-          onUtcChange={handleUtcChange}
-          onSubmit={handleSubmit}
-          onRetryLocations={loadLocations}
-        />
+      <ForecastFilters
+        locations={locations}
+        locationsLoading={locationsLoading}
+        locationsError={locationsError}
+        filters={draftFilters}
+        timeOptions={timeOptions}
+        selectedUtcIso={draftFilters.utcIso}
+        submittedCityName={formatLocationShort(submittedLocation)}
+        submittedTimestampUtc={submittedRequest?.timestampUtc || null}
+        submittedTimezone={submittedLocation?.timezone || null}
+        validationErrors={validationErrors}
+        isSubmitting={isSubmitting}
+        hasPendingChanges={hasPendingChanges}
+        onLocationChange={handleLocationChange}
+        onDateChange={handleDateChange}
+        onUtcChange={handleUtcChange}
+        onSubmit={handleSubmit}
+        onRetryLocations={loadLocations}
+      />
 
-        <ForecastResult
-          locationTimezone={submittedLocation?.timezone || null}
-          referenceTimestampUtc={submittedRequest?.timestampUtc || null}
-          targetTimestampUtc={submittedRequest?.targetTimestampUtc || null}
-          observationAtT={observationAtT}
-          historyCount={historyState.records.length}
-          historyLoading={historyState.loading}
-          historyError={historyState.error}
-          prediction={predictionState.data}
-          predictionLoading={predictionState.loading}
-          predictionError={predictionState.error}
-          referenceRecord={referenceState.record}
-          referenceLoading={referenceState.loading}
-          referenceError={referenceState.error}
-          onRetryHistory={() => {
-            if (submittedRequest) {
-              runHistoryFetch(
-                submittedRequest.locationId,
-                submittedRequest.timestampUtc,
-              );
-            }
-          }}
-          onRetryPrediction={() => {
-            if (submittedRequest) {
-              runPredictionFetch(
-                submittedRequest.locationId,
-                submittedRequest.timestampUtc,
-              );
-            }
-          }}
-          onRetryReference={() => {
-            if (submittedRequest) {
-              runReferenceFetch(
-                submittedRequest.locationId,
-                submittedRequest.targetTimestampUtc,
-              );
-            }
-          }}
-        />
-      </section>
+      <ForecastResult
+        locationTimezone={submittedLocation?.timezone || null}
+        referenceTimestampUtc={submittedRequest?.timestampUtc || null}
+        targetTimestampUtc={submittedRequest?.targetTimestampUtc || null}
+        observationAtT={observationAtT}
+        historyCount={historyState.records.length}
+        historyLoading={historyState.loading}
+        historyError={historyState.error}
+        prediction={predictionState.data}
+        predictionLoading={predictionState.loading}
+        predictionError={predictionState.error}
+        referenceRecord={referenceState.record}
+        referenceLoading={referenceState.loading}
+        referenceError={referenceState.error}
+        onRetryHistory={() => {
+          if (submittedRequest) {
+            runHistoryFetch(
+              submittedRequest.locationId,
+              submittedRequest.timestampUtc,
+            );
+          }
+        }}
+        onRetryPrediction={() => {
+          if (submittedRequest) {
+            runPredictionFetch(
+              submittedRequest.locationId,
+              submittedRequest.timestampUtc,
+            );
+          }
+        }}
+        onRetryReference={() => {
+          if (submittedRequest) {
+            runReferenceFetch(
+              submittedRequest.locationId,
+              submittedRequest.targetTimestampUtc,
+            );
+          }
+        }}
+      />
 
       <PM25HistoryChart
         records={historyState.records}

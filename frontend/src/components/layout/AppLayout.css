@@ -1,18 +1,18 @@
-/* Shared airy layout shell — keeps exact navigation contract untouched */
+/* Shared layout shell — Fresh Sky & Mint palette across Dự báo & Thống kê */
 .app-shell {
-  --layout-max: 1000px;
+  --layout-max: 1020px;
   --layout-pad: 1.5rem;
 
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background-color: #f7f9fb;
-  color: #163b50;
+  background-color: var(--color-bg);
+  color: var(--color-text);
 }
 
 .app-header {
-  background-color: #ffffff;
-  border-bottom: 1px solid #e6edf2;
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -23,7 +23,7 @@
   max-width: var(--layout-max);
   margin: 0 auto;
   padding: 0 var(--layout-pad);
-  height: 54px;
+  height: 56px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -42,7 +42,7 @@
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  background: linear-gradient(145deg, #2896aa 0%, #163b50 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-accent) 100%);
   color: #ffffff;
   display: grid;
   place-items: center;
@@ -53,13 +53,13 @@
   font-size: 1.12rem;
   font-weight: 700;
   letter-spacing: -0.025em;
-  color: #163b50;
+  color: var(--color-text);
   line-height: 1;
   white-space: nowrap;
 }
 
 .app-brand-accent {
-  color: #2896aa;
+  color: var(--color-primary);
   font-weight: 600;
 }
 
@@ -74,10 +74,10 @@
   position: relative;
   border: 0;
   background: transparent;
-  padding: 0 0.9rem;
+  padding: 0 0.95rem;
   font-size: 0.91rem;
   font-weight: 500;
-  color: #64748b;
+  color: var(--color-text-muted);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -86,17 +86,17 @@
 }
 
 .app-nav-link:hover {
-  color: #163b50;
+  color: var(--color-primary);
 }
 
 .app-nav-link:focus-visible {
-  outline: 2px solid #2896aa;
+  outline: 2px solid var(--color-primary);
   outline-offset: -4px;
   border-radius: 8px;
 }
 
 .app-nav-link.is-active {
-  color: #163b50;
+  color: var(--color-primary);
   font-weight: 600;
 }
 
@@ -108,7 +108,7 @@
   bottom: 0;
   height: 2.5px;
   border-radius: 2px 2px 0 0;
-  background-color: #2896aa;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
 }
 
 .app-main {
@@ -116,76 +116,36 @@
   width: 100%;
   max-width: var(--layout-max);
   margin: 0 auto;
-  padding: 1.25rem var(--layout-pad) 2rem;
+  padding: 1.25rem var(--layout-pad) 2.5rem;
 }
 
-.app-footer {
-  border-top: 1px solid #e6edf2;
-  background-color: #f7f9fb;
-  margin-top: auto;
-}
-
-.app-footer-inner {
-  width: 100%;
-  max-width: var(--layout-max);
-  margin: 0 auto;
-  padding: 1rem var(--layout-pad);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.35rem 1rem;
-  font-size: 0.82rem;
-  color: #64748b;
-}
-
-.app-footer-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.app-footer-name {
-  font-weight: 700;
-  color: #163b50;
-  letter-spacing: -0.015em;
-}
-
-.app-footer-sep {
-  color: #cbd5e1;
-}
-
-.app-footer-copy {
-  font-size: 0.8rem;
-  color: #64748b;
-}
-
-/* Placeholder styling for tabs outside Forecast scope */
+/* Shared placeholder card for Statistics tab — matches Fresh Sky & Mint */
 .app-placeholder-card {
-  background-color: #ffffff;
-  border-radius: 16px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
   padding: 2rem;
-  box-shadow: 0 2px 12px rgba(22, 59, 80, 0.05);
+  box-shadow: var(--shadow-sm);
   max-width: 680px;
 }
 
 .app-placeholder-eyebrow {
-  margin: 0 0 0.4rem;
-  font-size: 0.78rem;
+  margin: 0 0 0.45rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  color: #2896aa;
+  color: var(--color-accent-dark);
 }
 
 .app-placeholder-title {
   margin: 0 0 0.6rem;
   font-size: 1.35rem;
   font-weight: 700;
-  color: #163b50;
+  color: var(--color-text);
 }
 
 .app-placeholder-text {
   margin: 0;
-  color: #64748b;
+  color: var(--color-text-secondary);
   font-size: 0.92rem;
   line-height: 1.55;
 }
@@ -196,7 +156,7 @@
   }
 
   .app-header-inner {
-    height: 50px;
+    height: 52px;
     gap: 0.75rem;
   }
 
@@ -216,11 +176,6 @@
   }
 
   .app-main {
-    padding: 0.9rem var(--layout-pad) 1.5rem;
-  }
-
-  .app-footer-inner {
-    padding: 0.85rem var(--layout-pad);
-    font-size: 0.79rem;
+    padding: 1rem var(--layout-pad) 1.75rem;
   }
 }

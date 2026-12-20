@@ -58,19 +58,6 @@ export default function AppLayout({ activePage, onNavigate, children }) {
       </header>
 
       <main className="app-main">{children}</main>
-
-      <footer className="app-footer">
-        <div className="app-footer-inner">
-          <div className="app-footer-brand">
-            <span className="app-footer-name">
-              Air<span className="app-brand-accent">Quality</span>
-            </span>
-            <span className="app-footer-sep" aria-hidden="true">·</span>
-            <span>Dự báo chất lượng không khí</span>
-          </div>
-          <span className="app-footer-copy">© 2026 AirQuality</span>
-        </div>
-      </footer>
     </div>
   );
 }

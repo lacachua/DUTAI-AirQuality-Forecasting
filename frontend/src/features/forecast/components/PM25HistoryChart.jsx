@@ -44,6 +44,15 @@ function formatTickValue(val) {
   return val.toFixed(1);
 }
 
+function ChartIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="3 17 9 11 13 15 21 7" />
+      <polyline points="17 7 21 7 21 11" />
+    </svg>
+  );
+}
+
 export default function PM25HistoryChart({
   records,
   totalRecords,
@@ -200,9 +209,14 @@ export default function PM25HistoryChart({
     : "";
 
   return (
-    <section className="fc-history" aria-label="Diễn biến PM2.5">
+    <section className="fc-history-card" aria-label="Diễn biến PM2.5">
       <div className="fc-history-header">
-        <h2 className="fc-history-title">Diễn biến PM2.5</h2>
+        <div className="fc-card-head-left">
+          <span className="fc-icon-badge fc-icon-badge--sky">
+            <ChartIcon />
+          </span>
+          <h2 className="fc-history-title">Diễn biến PM2.5</h2>
+        </div>
         <span className="fc-history-meta tabular-nums">
           {chartData
             ? `${spanSummary} · ${plottedPoints.length}${isTruncated ? `/${totalRecords}` : ""} mốc · µg/m³`
@@ -243,9 +257,9 @@ export default function PM25HistoryChart({
               aria-label={`Biểu đồ diễn biến PM2.5 gồm ${plottedPoints.length} điểm dữ liệu`}
             >
               <defs>
-                <linearGradient id="aqAreaFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#2896aa" stopOpacity="0.22" />
-                  <stop offset="100%" stopColor="#2896aa" stopOpacity="0.02" />
+                <linearGradient id="aqSkyAreaFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.34" />
+                  <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.03" />
                 </linearGradient>
               </defs>
 
@@ -281,10 +295,10 @@ export default function PM25HistoryChart({
                   x2={refPoint.x}
                   y1={margin.top}
                   y2={margin.top + innerHeight}
-                  stroke="#163b50"
-                  strokeWidth="1"
+                  stroke="#14b8a6"
+                  strokeWidth="1.3"
                   strokeDasharray="3 4"
-                  opacity="0.38"
+                  opacity="0.7"
                 />
               )}
 
@@ -303,12 +317,12 @@ export default function PM25HistoryChart({
 
                 return (
                   <g key={`seg-${segIdx}`}>
-                    <path d={dArea} fill="url(#aqAreaFill)" />
+                    <path d={dArea} fill="url(#aqSkyAreaFill)" />
                     <path
                       d={dLine}
                       fill="none"
-                      stroke="#2896aa"
-                      strokeWidth="2.5"
+                      stroke="#38bdf8"
+                      strokeWidth="2.8"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
@@ -369,7 +383,7 @@ export default function PM25HistoryChart({
                       cy={pt.y}
                       r={radius}
                       fill="#ffffff"
-                      stroke={pt.isReference ? "#163b50" : "#2896aa"}
+                      stroke={pt.isReference ? "#14b8a6" : "#0284c7"}
                       strokeWidth={pt.isReference || isActive ? 3 : 2.3}
                       pointerEvents="none"
                     />
