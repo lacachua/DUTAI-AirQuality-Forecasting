@@ -1,38 +1,86 @@
 :root {
-  font-family: Inter, system-ui, sans-serif;
-  color: #17324d;
-  background: #eef6f8;
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+
+  /* Modern Environmental Dashboard — Fresh Sky & Mint (shared across Forecast & Statistics) */
+  --color-bg: #f0f9ff;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f8fcff;
+  --color-border: #e0eaf2;
+  --color-border-strong: #c8d9e6;
+
+  --color-text: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748b;
+
+  --color-primary: #0284c7;
+  --color-primary-hover: #0369a1;
+  --color-primary-soft: #e0f2fe;
+  --color-primary-border: #bae6fd;
+
+  --color-accent: #14b8a6;
+  --color-accent-dark: #0f766e;
+  --color-accent-soft: #f0fdfa;
+  --color-accent-border: #99f6e4;
+
+  --color-chart: #38bdf8;
+
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #fde68a;
+  --color-warning-text: #92400e;
+
+  --color-error-bg: #fef2f2;
+  --color-error-border: #fecaca;
+  --color-error-text: #991b1b;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 4px 16px rgba(2, 132, 199, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+
+  font-family: var(--font-sans);
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  line-height: 1.5;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background-color: var(--color-bg);
+  color: var(--color-text);
 }
 
-.app-shell {
-  width: min(720px, calc(100% - 3rem));
-  margin: 0 auto;
-  padding: 18vh 0 4rem;
+button,
+input,
+select {
+  font: inherit;
 }
 
-.eyebrow {
-  color: #247a83;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-h1 {
-  margin: 0.4rem 0 1rem;
-  font-size: clamp(2.5rem, 8vw, 5rem);
-  line-height: 0.95;
-}
-
-.status {
-  margin-top: 2rem;
-  color: #537080;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
