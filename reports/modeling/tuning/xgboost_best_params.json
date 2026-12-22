@@ -1,0 +1,15 @@
+{
+  "max_depth": 5,
+  "min_child_weight": 8,
+  "subsample": 0.6399899663272012,
+  "colsample_bytree": 0.6872700594236812,
+  "gamma": 3.285970816964241,
+  "reg_lambda": 1.061388889975068,
+  "reg_alpha": 0.1613358313587914,
+  "objective": "reg:absoluteerror",
+  "n_estimators": 567,
+  "learning_rate": 0.02,
+  "best_iteration_median": 567.0,
+  "cv_mae_mean": 7.052346268630753,
+  "cv_mae_std": 1.392379165276112
+}
