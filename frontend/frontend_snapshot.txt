@@ -1,0 +1,3681 @@
+﻿=== CÂY THƯ MỤC FRONTEND ===
+index.html
+package.json
+src\App.jsx
+src\components\layout\AppLayout.css
+src\components\layout\AppLayout.jsx
+src\features\forecast\components\ForecastFilters.jsx
+src\features\forecast\components\ForecastResult.jsx
+src\features\forecast\components\PM25HistoryChart.jsx
+src\features\forecast\forecast.css
+src\features\forecast\forecastApi.js
+src\features\forecast\forecastUtils.js
+src\features\forecast\forecastUtils.test.js
+src\main.jsx
+src\pages\Forecast.jsx
+src\styles.css
+vite.config.js
+
+=== NỘI DUNG CHI TIẾT ===
+
+===== FILE: index.html =====
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="AirQuality — Dự báo nồng độ PM2.5 sau 24 giờ" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>AirQuality — Dự báo PM2.5</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+
+
+===== FILE: package.json =====
+{
+  "name": "air-quality-forecasting-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.3.0",
+    "vite": "8.4.0"
+  }
+}
+
+
+===== FILE: src\App.jsx =====
+import { useState } from "react";
+
+import AppLayout from "./components/layout/AppLayout.jsx";
+import Forecast from "./pages/Forecast.jsx";
+import "./styles.css";
+
+function StatisticsPlaceholder() {
+  return (
+    <section className="app-placeholder-card" aria-label="Trang thống kê">
+      <p className="app-placeholder-eyebrow">Thống kê dữ liệu</p>
+      <h2 className="app-placeholder-title">Thống kê &amp; Phân tích chất lượng không khí</h2>
+      <p className="app-placeholder-text">
+        Nội dung thống kê lịch sử và phân tích các yếu tố ảnh hưởng đang được
+        hoàn thiện và sẽ được cập nhật tại mục này.
+      </p>
+    </section>
+  );
+}
+
+export default function App() {
+  const [activePage, setActivePage] = useState("forecast");
+
+  return (
+    <AppLayout activePage={activePage} onNavigate={setActivePage}>
+      {activePage === "forecast" ? <Forecast /> : <StatisticsPlaceholder />}
+    </AppLayout>
+  );
+}
+
+
+===== FILE: src\components\layout\AppLayout.css =====
+/* Shared layout shell — Fresh Sky & Mint palette across Dự báo & Thống kê */
+.app-shell {
+  --layout-max: 1020px;
+  --layout-pad: 1.5rem;
+
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.app-header {
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.app-header-inner {
+  width: 100%;
+  max-width: var(--layout-max);
+  margin: 0 auto;
+  padding: 0 var(--layout-pad);
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  user-select: none;
+}
+
+.app-brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-accent) 100%);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.app-brand-name {
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--color-text);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.app-brand-accent {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.app-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  align-self: stretch;
+}
+
+.app-nav-link {
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding: 0 0.95rem;
+  font-size: 0.91rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.app-nav-link:hover {
+  color: var(--color-primary);
+}
+
+.app-nav-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -4px;
+  border-radius: 8px;
+}
+
+.app-nav-link.is-active {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.app-nav-link.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0.7rem;
+  right: 0.7rem;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+}
+
+.app-main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--layout-max);
+  margin: 0 auto;
+  padding: 1.25rem var(--layout-pad) 2.5rem;
+}
+
+/* Shared placeholder card for Statistics tab — matches Fresh Sky & Mint */
+.app-placeholder-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  padding: 2rem;
+  box-shadow: var(--shadow-sm);
+  max-width: 680px;
+}
+
+.app-placeholder-eyebrow {
+  margin: 0 0 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-accent-dark);
+}
+
+.app-placeholder-title {
+  margin: 0 0 0.6rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.app-placeholder-text {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+@media (max-width: 640px) {
+  .app-shell {
+    --layout-pad: 1rem;
+  }
+
+  .app-header-inner {
+    height: 52px;
+    gap: 0.75rem;
+  }
+
+  .app-brand-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+
+  .app-brand-name {
+    font-size: 1.02rem;
+  }
+
+  .app-nav-link {
+    padding: 0 0.65rem;
+    font-size: 0.86rem;
+  }
+
+  .app-main {
+    padding: 1rem var(--layout-pad) 1.75rem;
+  }
+}
+
+
+===== FILE: src\components\layout\AppLayout.jsx =====
+import "./AppLayout.css";
+
+const NAV_ITEMS = [
+  { id: "forecast", label: "Dự báo" },
+  { id: "statistics", label: "Thống kê" },
+];
+
+function BrandMark() {
+  return (
+    <span className="app-brand-mark" aria-hidden="true">
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3.5 9.5h11a2.75 2.75 0 1 0-2.6-3.6" />
+        <path d="M3.5 14h14a2.5 2.5 0 1 1-2.4 3.2" />
+        <path d="M3.5 18.5h6.5" />
+      </svg>
+    </span>
+  );
+}
+
+export default function AppLayout({ activePage, onNavigate, children }) {
+  return (
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="app-header-inner">
+          <div className="app-brand">
+            <BrandMark />
+            <span className="app-brand-name">
+              Air<span className="app-brand-accent">Quality</span>
+            </span>
+          </div>
+
+          <nav className="app-nav" aria-label="Điều hướng chính">
+            {NAV_ITEMS.map((item) => {
+              const isActive = activePage === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`app-nav-link${isActive ? " is-active" : ""}`}
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => onNavigate(item.id)}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      </header>
+
+      <main className="app-main">{children}</main>
+    </div>
+  );
+}
+
+
+===== FILE: src\features\forecast\components\ForecastFilters.jsx =====
+import {
+  formatInTimezoneDisplay,
+  formatLocationShort,
+} from "../forecastUtils.js";
+
+function PinIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+      <circle cx="12" cy="10" r="2.8" />
+    </svg>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="18" rx="3" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+  );
+}
+
+function ClockIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="12 7 12 12 15.5 14" />
+    </svg>
+  );
+}
+
+export default function ForecastFilters({
+  locations,
+  locationsLoading,
+  locationsError,
+  filters,
+  timeOptions,
+  selectedUtcIso,
+  submittedCityName,
+  submittedTimestampUtc,
+  submittedTimezone,
+  validationErrors,
+  isSubmitting,
+  hasPendingChanges,
+  onLocationChange,
+  onDateChange,
+  onUtcChange,
+  onSubmit,
+  onRetryLocations,
+}) {
+  return (
+    <section className="fc-filter-card" aria-label="Chọn thành phố và thời điểm tham chiếu">
+      {locationsError ? (
+        <div className="fc-alert" role="alert">
+          <div>
+            <p className="fc-alert-title">Không thể tải danh sách thành phố</p>
+            <p className="fc-alert-detail">{locationsError}</p>
+          </div>
+          <button
+            type="button"
+            className="fc-retry-btn"
+            onClick={onRetryLocations}
+          >
+            Thử lại
+          </button>
+        </div>
+      ) : (
+        <form className="fc-filters-form" onSubmit={onSubmit} noValidate>
+          <div className="fc-field">
+            <label htmlFor="fc-location" className="fc-label">
+              <PinIcon />
+              Thành phố
+            </label>
+            <select
+              id="fc-location"
+              className="fc-select"
+              value={filters.locationId}
+              onChange={(event) => onLocationChange(event.target.value)}
+              disabled={locationsLoading || locations.length === 0}
+              aria-invalid={Boolean(validationErrors.locationId)}
+            >
+              {locationsLoading ? (
+                <option value="">Đang tải...</option>
+              ) : (
+                locations.map((location) => (
+                  <option key={location.location_id} value={location.location_id}>
+                    {formatLocationShort(location)}
+                  </option>
+                ))
+              )}
+            </select>
+            {validationErrors.locationId && (
+              <p className="fc-field-error" role="alert">
+                {validationErrors.locationId}
+              </p>
+            )}
+          </div>
+
+          <div className="fc-field">
+            <label htmlFor="fc-date-local" className="fc-label">
+              <CalendarIcon />
+              Ngày tham chiếu
+            </label>
+            <input
+              id="fc-date-local"
+              type="date"
+              className="fc-input tabular-nums"
+              value={filters.localDate}
+              onChange={(event) => onDateChange(event.target.value)}
+              disabled={locationsLoading}
+              aria-invalid={Boolean(validationErrors.date)}
+            />
+            {validationErrors.date && (
+              <p className="fc-field-error" role="alert">
+                {validationErrors.date}
+              </p>
+            )}
+          </div>
+
+          <div className="fc-field">
+            <label htmlFor="fc-time-local" className="fc-label">
+              <ClockIcon />
+              Giờ tham chiếu
+            </label>
+            <select
+              id="fc-time-local"
+              className="fc-select tabular-nums"
+              value={selectedUtcIso || ""}
+              onChange={(event) => onUtcChange(event.target.value)}
+              disabled={locationsLoading || timeOptions.length === 0}
+              aria-invalid={Boolean(validationErrors.time)}
+            >
+              {timeOptions.length === 0 ? (
+                <option value="">Chọn ngày hợp lệ</option>
+              ) : (
+                timeOptions.map((option) => (
+                  <option key={option.utcIso} value={option.utcIso}>
+                    {option.localTime}
+                  </option>
+                ))
+              )}
+            </select>
+            {validationErrors.time && (
+              <p className="fc-field-error" role="alert">
+                {validationErrors.time}
+              </p>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            className="fc-submit-btn"
+            disabled={locationsLoading || locations.length === 0 || isSubmitting}
+          >
+            {isSubmitting ? (
+              <>
+                <span className="fc-spinner" aria-hidden="true" />
+                Đang tải...
+              </>
+            ) : (
+              "Xem dự báo"
+            )}
+          </button>
+        </form>
+      )}
+
+      {!locationsError && hasPendingChanges && (
+        <p className="fc-dirty-hint" role="status">
+          Đang hiển thị kết quả cho{" "}
+          <strong>
+            {submittedCityName}
+            {submittedTimestampUtc
+              ? ` · ${formatInTimezoneDisplay(submittedTimestampUtc, submittedTimezone)}`
+              : ""}
+          </strong>
+          . Nhấn &ldquo;Xem dự báo&rdquo; để cập nhật theo lựa chọn mới.
+        </p>
+      )}
+    </section>
+  );
+}
+
+
+===== FILE: src\features\forecast\components\ForecastResult.jsx =====
+import {
+  formatInTimezoneDisplay,
+  formatLocalMockWindow,
+  formatPm25,
+  formatSignedDiff,
+} from "../forecastUtils.js";
+
+function WindForecastIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3.5 9.5h11a2.75 2.75 0 1 0-2.6-3.6" />
+      <path d="M3.5 14h14a2.5 2.5 0 1 1-2.4 3.2" />
+      <path d="M3.5 18.5h6.5" />
+    </svg>
+  );
+}
+
+function ClockIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="12 7 12 12 15.5 14" />
+    </svg>
+  );
+}
+
+function CompareIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M7 16V4m0 0-3 3m3-3 3 3" />
+      <path d="M17 8v12m0 0 3-3m-3 3-3-3" />
+    </svg>
+  );
+}
+
+function ShieldIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3 5 6v5.5c0 4.5 3 8.2 7 9.5 4-1.3 7-5 7-9.5V6l-7-3Z" />
+      <polyline points="9 12 11 14 15 10" />
+    </svg>
+  );
+}
+
+function TrendBadge({ forecastValue, referenceValue }) {
+  if (
+    typeof forecastValue !== "number" ||
+    !Number.isFinite(forecastValue) ||
+    typeof referenceValue !== "number" ||
+    !Number.isFinite(referenceValue)
+  ) {
+    return null;
+  }
+
+  const diff = forecastValue - referenceValue;
+  const formatted = formatSignedDiff(forecastValue, referenceValue);
+
+  if (Math.abs(diff) < 0.005) {
+    return (
+      <span className="fc-trend-pill fc-trend-pill--flat tabular-nums">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <line x1="5" y1="12" x2="19" y2="12" />
+          <polyline points="13 6 19 12 13 18" />
+        </svg>
+        Không đổi
+      </span>
+    );
+  }
+
+  if (diff > 0) {
+    return (
+      <span className="fc-trend-pill fc-trend-pill--up tabular-nums">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <line x1="7" y1="17" x2="17" y2="7" />
+          <polyline points="8 7 17 7 17 16" />
+        </svg>
+        Tăng {formatted} µg/m³
+      </span>
+    );
+  }
+
+  return (
+    <span className="fc-trend-pill fc-trend-pill--down tabular-nums">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <line x1="7" y1="7" x2="17" y2="17" />
+        <polyline points="17 8 17 17 8 17" />
+      </svg>
+      Giảm {formatted} µg/m³
+    </span>
+  );
+}
+
+export default function ForecastResult({
+  locationTimezone,
+  referenceTimestampUtc,
+  targetTimestampUtc,
+  observationAtT,
+  historyCount,
+  historyLoading,
+  historyError,
+  prediction,
+  predictionLoading,
+  predictionError,
+  referenceRecord,
+  referenceLoading,
+  referenceError,
+  onRetryHistory,
+  onRetryPrediction,
+  onRetryReference,
+}) {
+  const forecastValue = prediction?.pm2_5_ug_m3;
+  const observationValue = observationAtT?.pm2_5;
+  const referenceValue = referenceRecord?.pm2_5;
+  const diffFromCams = formatSignedDiff(forecastValue, referenceValue);
+
+  const startUtc = prediction?.timestamp_utc || referenceTimestampUtc;
+  const displayTargetUtc = prediction?.prediction_timestamp_utc || targetTimestampUtc;
+
+  const missingHistoryAtSelection =
+    !historyLoading &&
+    !historyError &&
+    Boolean(referenceTimestampUtc) &&
+    (historyCount === 0 || !observationAtT);
+
+  const mockWindowLocal = formatLocalMockWindow(locationTimezone);
+
+  return (
+    <>
+      {missingHistoryAtSelection && (
+        <div className="fc-no-data-note" role="status">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <span>
+            Chưa có dữ liệu cho thời điểm tham chiếu đã chọn. Dữ liệu mô phỏng
+            hiện có trong khung{" "}
+            <strong className="tabular-nums">{mockWindowLocal}</strong>.
+          </span>
+        </div>
+      )}
+
+      {/* Divided primary cards: Forecast Hero (Sky -> Mint) + Reference Moment */}
+      <section className="fc-cards-primary" aria-label="Kết quả dự báo PM2.5">
+        <article className="fc-info-card fc-info-card--hero">
+          <div className="fc-card-head">
+            <div className="fc-card-head-left">
+              <span className="fc-icon-badge fc-icon-badge--white">
+                <WindForecastIcon />
+              </span>
+              <h2 className="fc-card-title">Dự báo PM2.5 sau 24 giờ</h2>
+            </div>
+            <TrendBadge
+              forecastValue={forecastValue}
+              referenceValue={observationValue}
+            />
+          </div>
+
+          <div>
+            {predictionLoading ? (
+              <div className="fc-inline-loading" role="status">
+                <span className="fc-spinner" aria-hidden="true" />
+                Đang tính toán dự báo...
+              </div>
+            ) : predictionError ? (
+              <div>
+                <p className="fc-card-empty">Không thể tải dự báo</p>
+                <button
+                  type="button"
+                  className="fc-retry-btn"
+                  style={{ marginTop: "0.4rem" }}
+                  onClick={onRetryPrediction}
+                >
+                  Thử lại
+                </button>
+              </div>
+            ) : prediction ? (
+              <div className="fc-value-row">
+                <span className="fc-hero-value tabular-nums">
+                  {formatPm25(prediction.pm2_5_ug_m3)}
+                </span>
+                <span className="fc-hero-unit">µg/m³</span>
+              </div>
+            ) : (
+              <p className="fc-card-empty">Chưa có dữ liệu</p>
+            )}
+          </div>
+
+          <div className="fc-card-foot">
+            <time
+              className="fc-card-time tabular-nums"
+              dateTime={displayTargetUtc || undefined}
+            >
+              {formatInTimezoneDisplay(displayTargetUtc, locationTimezone)}
+            </time>
+            <span>Dự báo 24 giờ kể từ mốc tham chiếu</span>
+          </div>
+        </article>
+
+        <article className="fc-info-card">
+          <div className="fc-card-head">
+            <div className="fc-card-head-left">
+              <span className="fc-icon-badge fc-icon-badge--sky">
+                <ClockIcon />
+              </span>
+              <h2 className="fc-card-title">Thời điểm tham chiếu</h2>
+            </div>
+          </div>
+
+          <div>
+            {historyLoading ? (
+              <div className="fc-inline-loading" role="status">
+                <span className="fc-spinner" aria-hidden="true" />
+                Đang tải...
+              </div>
+            ) : historyError ? (
+              <div>
+                <p className="fc-card-empty">Không thể tải dữ liệu</p>
+                <button
+                  type="button"
+                  className="fc-retry-btn"
+                  style={{ marginTop: "0.4rem" }}
+                  onClick={onRetryHistory}
+                >
+                  Thử lại
+                </button>
+              </div>
+            ) : observationAtT ? (
+              <div className="fc-value-row">
+                <span className="fc-ref-value tabular-nums">
+                  {formatPm25(observationAtT.pm2_5)}
+                </span>
+                <span className="fc-ref-unit">µg/m³</span>
+              </div>
+            ) : (
+              <p className="fc-card-empty">Chưa có dữ liệu</p>
+            )}
+          </div>
+
+          <div className="fc-card-foot">
+            <time
+              className="fc-card-time tabular-nums"
+              dateTime={startUtc || undefined}
+            >
+              {formatInTimezoneDisplay(startUtc, locationTimezone)}
+            </time>
+            {observationAtT && (
+              <span className="tabular-nums">
+                TB 24 giờ: {formatPm25(observationAtT.pm25_rolling_mean_24h)} µg/m³
+              </span>
+            )}
+          </div>
+        </article>
+      </section>
+
+      {/* Secondary info cards: CAMS reference & Confidence */}
+      <section className="fc-cards-secondary" aria-label="Thông tin đối chiếu và độ tin cậy">
+        <div className="fc-mini-card">
+          <div className="fc-mini-left">
+            <span className="fc-icon-badge fc-icon-badge--mint">
+              <CompareIcon />
+            </span>
+            <div className="fc-mini-text">
+              <span className="fc-mini-label">CAMS tham chiếu sau 24 giờ</span>
+              {referenceLoading ? (
+                <span className="fc-mini-value fc-mini-value--muted">Đang tải...</span>
+              ) : referenceError ? (
+                <span className="fc-mini-value fc-mini-value--muted">Chưa thể tải</span>
+              ) : referenceRecord ? (
+                <span className="fc-mini-value tabular-nums">
+                  {formatPm25(referenceRecord.pm2_5)} µg/m³
+                  {diffFromCams !== null ? ` · lệch ${diffFromCams} µg/m³` : ""}
+                </span>
+              ) : (
+                <span className="fc-mini-value fc-mini-value--muted">Chưa có dữ liệu</span>
+              )}
+            </div>
+          </div>
+          {referenceError && (
+            <button
+              type="button"
+              className="fc-retry-btn"
+              onClick={onRetryReference}
+            >
+              Thử lại
+            </button>
+          )}
+        </div>
+
+        <div className="fc-mini-card">
+          <div className="fc-mini-left">
+            <span className="fc-icon-badge fc-icon-badge--sky">
+              <ShieldIcon />
+            </span>
+            <div className="fc-mini-text">
+              <span className="fc-mini-label">Độ tin cậy dự báo</span>
+              <span
+                className={`fc-mini-value${
+                  prediction && typeof prediction.confidence === "number"
+                    ? " tabular-nums"
+                    : " fc-mini-value--muted"
+                }`}
+              >
+                {prediction && typeof prediction.confidence === "number"
+                  ? `${(prediction.confidence * 100).toFixed(1)}%`
+                  : "Chưa có dữ liệu"}
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+
+
+===== FILE: src\features\forecast\components\PM25HistoryChart.jsx =====
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import {
+  buildHistorySegments,
+  formatInTimezoneAxisShort,
+  formatInTimezoneDisplay,
+  formatLocalMockWindow,
+  formatPm25,
+  getDateKeyInTimezone,
+  normalizeHistoryRecords,
+  parseUtcTimestampMs,
+} from "../forecastUtils.js";
+
+function computeNiceUpperBound(maxValue) {
+  const safeMax = Number.isFinite(maxValue) && maxValue > 0 ? maxValue : 10;
+  const padded = safeMax * 1.25;
+  const rawStep = padded / 3;
+  const magnitude = 10 ** Math.floor(Math.log10(rawStep));
+  const normalized = rawStep / magnitude;
+
+  let stepFactor;
+  if (normalized <= 1) stepFactor = 1;
+  else if (normalized <= 2) stepFactor = 2;
+  else if (normalized <= 2.5) stepFactor = 2.5;
+  else if (normalized <= 5) stepFactor = 5;
+  else stepFactor = 10;
+
+  const step = stepFactor * magnitude;
+  const upper = Math.ceil(padded / step) * step;
+  return { upper, step };
+}
+
+function buildTicks(upper, step) {
+  const ticks = [];
+  const count = Math.round(upper / step);
+  for (let i = 0; i <= count; i += 1) {
+    ticks.push(Number((i * step).toFixed(4)));
+  }
+  return ticks;
+}
+
+function formatTickValue(val) {
+  if (Number.isInteger(val)) return String(val);
+  return val.toFixed(1);
+}
+
+function ChartIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="3 17 9 11 13 15 21 7" />
+      <polyline points="17 7 21 7 21 11" />
+    </svg>
+  );
+}
+
+export default function PM25HistoryChart({
+  records,
+  totalRecords,
+  referenceTimestampUtc,
+  locationTimezone,
+  loading,
+  error,
+  onRetry,
+}) {
+  const containerRef = useRef(null);
+  const [chartWidth, setChartWidth] = useState(900);
+  const [activeIndex, setActiveIndex] = useState(null);
+  const [showTable, setShowTable] = useState(false);
+
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node) return undefined;
+
+    const updateWidth = () => {
+      const measured = Math.floor(node.getBoundingClientRect().width);
+      if (measured > 0) setChartWidth(Math.max(260, measured));
+    };
+
+    updateWidth();
+
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateWidth);
+      return () => window.removeEventListener("resize", updateWidth);
+    }
+
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loading, error, records.length]);
+
+  useEffect(() => {
+    setActiveIndex(null);
+  }, [records, referenceTimestampUtc]);
+
+  const refMs = parseUtcTimestampMs(referenceTimestampUtc);
+
+  const chartData = useMemo(() => {
+    const sorted = normalizeHistoryRecords(records, referenceTimestampUtc);
+    if (sorted.length === 0) return null;
+
+    const firstIso = sorted[0].timestamp_utc;
+    const lastIso = sorted[sorted.length - 1].timestamp_utc;
+    const firstMs = parseUtcTimestampMs(firstIso);
+    const lastMs = parseUtcTimestampMs(lastIso);
+    const spanMultipleDays =
+      getDateKeyInTimezone(firstIso, locationTimezone) !==
+      getDateKeyInTimezone(lastIso, locationTimezone);
+
+    const maxPm25 = Math.max(
+      ...sorted.map((r) => (typeof r.pm2_5 === "number" ? r.pm2_5 : 0)),
+    );
+    const { upper, step } = computeNiceUpperBound(maxPm25);
+    const yTicks = buildTicks(upper, step);
+
+    return {
+      points: sorted,
+      firstIso,
+      lastIso,
+      firstMs,
+      lastMs,
+      spanMultipleDays,
+      yMax: upper,
+      yTicks,
+    };
+  }, [records, referenceTimestampUtc, locationTimezone]);
+
+  const isCompact = chartWidth < 460;
+  const chartHeight = isCompact ? 168 : 188;
+  const margin = {
+    top: 16,
+    right: isCompact ? 16 : 24,
+    bottom: 32,
+    left: isCompact ? 38 : 46,
+  };
+  const innerWidth = Math.max(120, chartWidth - margin.left - margin.right);
+  const innerHeight = chartHeight - margin.top - margin.bottom;
+
+  const getX = (ms) => {
+    if (!chartData || chartData.firstMs === chartData.lastMs) {
+      return margin.left + innerWidth / 2;
+    }
+    const ratio = (ms - chartData.firstMs) / (chartData.lastMs - chartData.firstMs);
+    return margin.left + ratio * innerWidth;
+  };
+
+  const getY = (value) => {
+    if (!chartData || chartData.yMax === 0) return margin.top + innerHeight;
+    const clamped = Math.max(0, value);
+    return margin.top + innerHeight - (clamped / chartData.yMax) * innerHeight;
+  };
+
+  const xTickIndices = useMemo(() => {
+    if (!chartData) return [];
+    const n = chartData.points.length;
+    const maxTicks = isCompact ? 3 : 8;
+    if (n <= maxTicks) {
+      return chartData.points.map((_, idx) => idx);
+    }
+    const indices = new Set([0, n - 1]);
+    const step = (n - 1) / (maxTicks - 1);
+    for (let i = 1; i < maxTicks - 1; i += 1) {
+      indices.add(Math.round(i * step));
+    }
+    return Array.from(indices).sort((a, b) => a - b);
+  }, [chartData, isCompact]);
+
+  const plottedPoints = useMemo(() => {
+    if (!chartData) return [];
+    return chartData.points.map((record, idx) => {
+      const ms = parseUtcTimestampMs(record.timestamp_utc);
+      return {
+        record,
+        idx,
+        ms,
+        x: getX(ms),
+        y: getY(record.pm2_5),
+        isReference: Number.isFinite(refMs) && ms === refMs,
+      };
+    });
+  }, [chartData, refMs, innerWidth, innerHeight]);
+
+  // Break line & area whenever observations have a gap > 3 hours
+  const segments = useMemo(
+    () => buildHistorySegments(plottedPoints, 3),
+    [plottedPoints],
+  );
+  const hasGap = segments.length > 1;
+  const baselineY = (margin.top + innerHeight).toFixed(1);
+
+  const refPoint = plottedPoints.find((pt) => pt.isReference) || null;
+  const activePoint = activeIndex !== null ? plottedPoints[activeIndex] : null;
+  const tooltipWidth = 176;
+  const tooltipLeft = activePoint
+    ? Math.min(
+        Math.max(8, activePoint.x - tooltipWidth / 2),
+        Math.max(8, chartWidth - tooltipWidth - 8),
+      )
+    : 8;
+
+  const isTruncated =
+    typeof totalRecords === "number" && totalRecords > records.length;
+
+  const mockWindowLocal = formatLocalMockWindow(locationTimezone);
+
+  const spanSummary = chartData
+    ? chartData.points.length === 1
+      ? formatInTimezoneDisplay(chartData.firstIso, locationTimezone)
+      : `${formatInTimezoneAxisShort(chartData.firstIso, locationTimezone, true)} – ${formatInTimezoneAxisShort(chartData.lastIso, locationTimezone, true)}`
+    : "";
+
+  return (
+    <section className="fc-history-card" aria-label="Diễn biến PM2.5">
+      <div className="fc-history-header">
+        <div className="fc-card-head-left">
+          <span className="fc-icon-badge fc-icon-badge--sky">
+            <ChartIcon />
+          </span>
+          <h2 className="fc-history-title">Diễn biến PM2.5</h2>
+        </div>
+        <span className="fc-history-meta tabular-nums">
+          {chartData
+            ? `${spanSummary} · ${plottedPoints.length}${isTruncated ? `/${totalRecords}` : ""} mốc · µg/m³`
+            : "µg/m³"}
+        </span>
+      </div>
+
+      {loading ? (
+        <div className="fc-state-box" role="status" aria-live="polite">
+          <span className="fc-spinner fc-spinner--lg" aria-hidden="true" />
+          <p className="fc-state-title">Đang tải diễn biến PM2.5...</p>
+        </div>
+      ) : error ? (
+        <div className="fc-state-box" role="alert">
+          <p className="fc-state-title">Không thể tải dữ liệu lịch sử</p>
+          <p className="fc-state-desc">{error}</p>
+          <button type="button" className="fc-retry-btn" onClick={onRetry}>
+            Thử lại
+          </button>
+        </div>
+      ) : !chartData ? (
+        <div className="fc-state-box" role="status">
+          <p className="fc-state-title">Chưa có dữ liệu lịch sử</p>
+          <p className="fc-state-desc">
+            Dữ liệu mô phỏng hiện có trong khung{" "}
+            <strong className="tabular-nums">{mockWindowLocal}</strong>.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div ref={containerRef} className="fc-chart-wrap">
+            <svg
+              className="fc-chart-svg"
+              width={chartWidth}
+              height={chartHeight}
+              viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+              role="img"
+              aria-label={`Biểu đồ diễn biến PM2.5 gồm ${plottedPoints.length} điểm dữ liệu`}
+            >
+              <defs>
+                <linearGradient id="aqSkyAreaFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.34" />
+                  <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.03" />
+                </linearGradient>
+              </defs>
+
+              {/* Soft horizontal gridlines */}
+              {chartData.yTicks.map((tick) => {
+                const y = getY(tick);
+                return (
+                  <g key={tick}>
+                    <line
+                      x1={margin.left}
+                      x2={margin.left + innerWidth}
+                      y1={y}
+                      y2={y}
+                      stroke={tick === 0 ? "#d2dde4" : "#edf2f5"}
+                      strokeWidth="1"
+                    />
+                    <text
+                      x={margin.left - 10}
+                      y={y + 4}
+                      textAnchor="end"
+                      className="fc-chart-axis-text"
+                    >
+                      {formatTickValue(tick)}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* Reference vertical marker */}
+              {refPoint && (
+                <line
+                  x1={refPoint.x}
+                  x2={refPoint.x}
+                  y1={margin.top}
+                  y2={margin.top + innerHeight}
+                  stroke="#14b8a6"
+                  strokeWidth="1.3"
+                  strokeDasharray="3 4"
+                  opacity="0.7"
+                />
+              )}
+
+              {/* Contiguous area & line segments (breaks cleanly across gaps) */}
+              {segments.map((segment, segIdx) => {
+                if (segment.length < 2) return null;
+                const dLine = segment
+                  .map(
+                    (pt, i) =>
+                      `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`,
+                  )
+                  .join(" ");
+                const first = segment[0];
+                const last = segment[segment.length - 1];
+                const dArea = `${dLine} L${last.x.toFixed(1)},${baselineY} L${first.x.toFixed(1)},${baselineY} Z`;
+
+                return (
+                  <g key={`seg-${segIdx}`}>
+                    <path d={dArea} fill="url(#aqSkyAreaFill)" />
+                    <path
+                      d={dLine}
+                      fill="none"
+                      stroke="#38bdf8"
+                      strokeWidth="2.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </g>
+                );
+              })}
+
+              {/* X-axis local time labels */}
+              {xTickIndices.map((idx) => {
+                const pt = plottedPoints[idx];
+                if (!pt) return null;
+                const anchor =
+                  plottedPoints.length === 1
+                    ? "middle"
+                    : idx === 0
+                      ? "start"
+                      : idx === plottedPoints.length - 1
+                        ? "end"
+                        : "middle";
+                return (
+                  <text
+                    key={pt.record.timestamp_utc}
+                    x={pt.x}
+                    y={margin.top + innerHeight + 20}
+                    textAnchor={anchor}
+                    className="fc-chart-axis-text"
+                  >
+                    {formatInTimezoneAxisShort(
+                      pt.record.timestamp_utc,
+                      locationTimezone,
+                      chartData.spanMultipleDays,
+                    )}
+                  </text>
+                );
+              })}
+
+              {/* Interactive points */}
+              {plottedPoints.map((pt) => {
+                const isActive = activeIndex === pt.idx;
+                const radius = pt.isReference ? 5.5 : isActive ? 5.2 : 4;
+                return (
+                  <g key={pt.record.timestamp_utc}>
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r="14"
+                      fill="transparent"
+                      className="fc-chart-point"
+                      tabIndex={0}
+                      aria-label={`${formatInTimezoneDisplay(pt.record.timestamp_utc, locationTimezone)}: ${formatPm25(pt.record.pm2_5)} µg/m³`}
+                      onMouseEnter={() => setActiveIndex(pt.idx)}
+                      onMouseLeave={() => setActiveIndex(null)}
+                      onFocus={() => setActiveIndex(pt.idx)}
+                      onBlur={() => setActiveIndex(null)}
+                    />
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={radius}
+                      fill="#ffffff"
+                      stroke={pt.isReference ? "#14b8a6" : "#0284c7"}
+                      strokeWidth={pt.isReference || isActive ? 3 : 2.3}
+                      pointerEvents="none"
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+
+            {activePoint && (
+              <div
+                className="fc-chart-tooltip"
+                style={{ left: `${tooltipLeft}px` }}
+                role="tooltip"
+              >
+                <div className="fc-tooltip-time tabular-nums">
+                  {formatInTimezoneDisplay(
+                    activePoint.record.timestamp_utc,
+                    locationTimezone,
+                  )}
+                </div>
+                <div className="fc-tooltip-value tabular-nums">
+                  {formatPm25(activePoint.record.pm2_5)} µg/m³
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="fc-history-footer">
+            <div className="fc-legend-items">
+              <span className="fc-legend-item">
+                <span className="fc-legend-line" aria-hidden="true" />
+                Nồng độ PM2.5
+              </span>
+              <span className="fc-legend-item">
+                <span className="fc-legend-dot" aria-hidden="true" />
+                Thời điểm tham chiếu
+              </span>
+              {hasGap && (
+                <span className="fc-legend-note">
+                  Khoảng ngắt biểu thị dữ liệu bị thiếu
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="fc-table-toggle"
+              aria-expanded={showTable}
+              onClick={() => setShowTable((prev) => !prev)}
+            >
+              {showTable ? "Ẩn bảng chi tiết ▴" : "Xem bảng chi tiết ▾"}
+            </button>
+          </div>
+
+          {showTable && (
+            <div className="fc-table-scroll">
+              <table className="fc-table">
+                <thead>
+                  <tr>
+                    <th>Thời gian</th>
+                    <th className="fc-num-col">PM2.5 (µg/m³)</th>
+                    <th className="fc-num-col">24 giờ trước (µg/m³)</th>
+                    <th className="fc-num-col">Trung bình 24 giờ (µg/m³)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {plottedPoints.map((pt) => (
+                    <tr
+                      key={pt.record.timestamp_utc}
+                      className={pt.isReference ? "is-ref-row" : undefined}
+                    >
+                      <td className="tabular-nums">
+                        {formatInTimezoneDisplay(
+                          pt.record.timestamp_utc,
+                          locationTimezone,
+                        )}
+                      </td>
+                      <td className="fc-num-col">
+                        {formatPm25(pt.record.pm2_5)}
+                      </td>
+                      <td className="fc-num-col">
+                        {formatPm25(pt.record.pm25_lag_24h)}
+                      </td>
+                      <td className="fc-num-col">
+                        {formatPm25(pt.record.pm25_rolling_mean_24h)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+
+===== FILE: src\features\forecast\forecast.css =====
+/* Scoped strictly to .forecast-page — Fresh Sky & Mint Environmental Dashboard */
+.forecast-page {
+  --fm-bg: var(--color-bg, #f0f9ff);
+  --fm-card: var(--color-surface, #ffffff);
+  --fm-primary: var(--color-primary, #0284c7);
+  --fm-primary-hover: var(--color-primary-hover, #0369a1);
+  --fm-accent: var(--color-accent, #14b8a6);
+  --fm-accent-dark: var(--color-accent-dark, #0f766e);
+  --fm-chart: var(--color-chart, #38bdf8);
+  --fm-heading: var(--color-text, #0f172a);
+  --fm-secondary: var(--color-text-muted, #64748b);
+  --fm-body: var(--color-text-secondary, #475569);
+  --fm-border: var(--color-border, #e0eaf2);
+
+  --fm-shadow: 0 2px 10px rgba(2, 132, 199, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --fm-shadow-hero: 0 8px 24px rgba(2, 132, 199, 0.09), 0 2px 6px rgba(20, 184, 166, 0.06);
+
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  color: var(--fm-heading);
+}
+
+/* Page header */
+.forecast-page .fc-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 1.25rem;
+}
+
+.forecast-page .fc-city-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.forecast-page .fc-city-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.forecast-page .fc-city-pin {
+  color: var(--fm-primary);
+  flex-shrink: 0;
+}
+
+.forecast-page .fc-city-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 3vw, 2.15rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--fm-heading);
+}
+
+.forecast-page .fc-city-subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--fm-body);
+}
+
+.forecast-page .fc-sim-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background-color: #ffffff;
+  border: 1px solid var(--fm-border);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--fm-accent-dark);
+  white-space: nowrap;
+}
+
+.forecast-page .fc-sim-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--fm-accent);
+}
+
+/* Shared icon badge used in card headers */
+.forecast-page .fc-icon-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.forecast-page .fc-icon-badge--sky {
+  background-color: #e0f2fe;
+  color: var(--fm-primary);
+}
+
+.forecast-page .fc-icon-badge--mint {
+  background-color: #ccfbf1;
+  color: var(--fm-accent-dark);
+}
+
+.forecast-page .fc-icon-badge--white {
+  background-color: rgba(255, 255, 255, 0.85);
+  color: var(--fm-primary);
+  border: 1px solid rgba(2, 132, 199, 0.14);
+}
+
+/* Filter Card */
+.forecast-page .fc-filter-card {
+  background-color: var(--fm-card);
+  border: 1px solid var(--fm-border);
+  border-radius: 16px;
+  padding: 0.65rem;
+  box-shadow: var(--fm-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.forecast-page .fc-filters-form {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.2fr) minmax(150px, 1fr) minmax(120px, 0.75fr) auto;
+  gap: 0.5rem;
+  align-items: end;
+}
+
+.forecast-page .fc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background-color: #f8fcff;
+  min-width: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.forecast-page .fc-field:hover {
+  border-color: #bae6fd;
+  background-color: #f0f9ff;
+}
+
+.forecast-page .fc-field:focus-within {
+  border-color: var(--fm-primary);
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+}
+
+.forecast-page .fc-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--fm-body);
+}
+
+.forecast-page .fc-label svg {
+  color: var(--fm-primary);
+  flex-shrink: 0;
+}
+
+.forecast-page .fc-input,
+.forecast-page .fc-select {
+  border: 0;
+  background: transparent;
+  padding: 0.1rem 0;
+  color: var(--fm-heading);
+  font-size: 0.93rem;
+  font-weight: 600;
+  width: 100%;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.forecast-page .fc-input:focus-visible,
+.forecast-page .fc-select:focus-visible {
+  outline: none;
+}
+
+.forecast-page .fc-input:disabled,
+.forecast-page .fc-select:disabled {
+  color: var(--fm-secondary);
+  cursor: not-allowed;
+}
+
+.forecast-page .fc-submit-btn {
+  height: 50px;
+  padding: 0 1.45rem;
+  border: 0;
+  border-radius: 12px;
+  background-color: var(--fm-primary);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.forecast-page .fc-submit-btn:hover:not(:disabled) {
+  background-color: var(--fm-primary-hover);
+}
+
+.forecast-page .fc-submit-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.forecast-page .fc-submit-btn:focus-visible {
+  outline: 2px solid var(--fm-primary);
+  outline-offset: 2px;
+}
+
+.forecast-page .fc-submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.forecast-page .fc-field-error {
+  margin: 0;
+  font-size: 0.72rem;
+  color: #991b1b;
+}
+
+.forecast-page .fc-dirty-hint {
+  margin: 0;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  background-color: #f0f9ff;
+  border: 1px solid #bae6fd;
+  font-size: 0.8rem;
+  color: var(--fm-heading);
+}
+
+.forecast-page .fc-dirty-hint strong {
+  color: var(--fm-primary-hover);
+  font-weight: 600;
+}
+
+/* Alerts & empty notice */
+.forecast-page .fc-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 0.85rem;
+}
+
+.forecast-page .fc-alert-title {
+  margin: 0 0 0.1rem;
+  font-weight: 600;
+}
+
+.forecast-page .fc-alert-detail {
+  margin: 0;
+}
+
+.forecast-page .fc-retry-btn {
+  border: 1px solid #bae6fd;
+  background-color: #ffffff;
+  color: var(--fm-primary-hover);
+  border-radius: 10px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.forecast-page .fc-retry-btn:hover {
+  background-color: #e0f2fe;
+}
+
+.forecast-page .fc-retry-btn:focus-visible {
+  outline: 2px solid var(--fm-primary);
+  outline-offset: 2px;
+}
+
+.forecast-page .fc-no-data-note {
+  padding: 0.65rem 0.95rem;
+  border-radius: 12px;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.forecast-page .fc-no-data-note svg {
+  flex-shrink: 0;
+}
+
+/* Main Result Cards Grid */
+.forecast-page .fc-cards-primary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.forecast-page .fc-info-card {
+  background-color: var(--fm-card);
+  border: 1px solid var(--fm-border);
+  border-radius: 20px;
+  padding: 1.25rem 1.4rem;
+  box-shadow: var(--fm-shadow);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* Forecast hero card — soft Fresh Sky -> Mint gradient */
+.forecast-page .fc-info-card--hero {
+  background: linear-gradient(135deg, #e0f2fe 0%, #f0fdfa 55%, #ccfbf1 100%);
+  border-color: #bae6fd;
+  box-shadow: var(--fm-shadow-hero);
+}
+
+.forecast-page .fc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.forecast-page .fc-card-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.forecast-page .fc-card-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--fm-body);
+}
+
+.forecast-page .fc-info-card--hero .fc-card-title {
+  color: #0369a1;
+  font-weight: 650;
+}
+
+.forecast-page .fc-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.forecast-page .fc-hero-value {
+  font-size: clamp(2.9rem, 5vw, 3.65rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  color: var(--fm-heading);
+}
+
+.forecast-page .fc-hero-unit {
+  font-size: 1.08rem;
+  font-weight: 600;
+  color: var(--fm-body);
+}
+
+.forecast-page .fc-ref-value {
+  font-size: clamp(1.85rem, 3vw, 2.2rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--fm-heading);
+}
+
+.forecast-page .fc-ref-unit {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--fm-secondary);
+}
+
+.forecast-page .fc-card-empty {
+  margin: 0.15rem 0;
+  font-size: 1.18rem;
+  font-weight: 600;
+  color: var(--fm-body);
+}
+
+.forecast-page .fc-card-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--fm-body);
+}
+
+.forecast-page .fc-info-card--hero .fc-card-time {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.forecast-page .fc-card-foot {
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(2, 132, 199, 0.12);
+  font-size: 0.81rem;
+  color: var(--fm-body);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+}
+
+.forecast-page .fc-info-card:not(.fc-info-card--hero) .fc-card-foot {
+  border-top-color: var(--fm-border);
+}
+
+/* Trend indicators — color + icon + clear label */
+.forecast-page .fc-trend-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.forecast-page .fc-trend-pill--up {
+  background-color: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #b45309;
+}
+
+.forecast-page .fc-trend-pill--down {
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+}
+
+.forecast-page .fc-trend-pill--flat {
+  background-color: #e0f2fe;
+  border: 1px solid #bae6fd;
+  color: #0369a1;
+}
+
+/* Secondary 2-column info cards (CAMS reference & Confidence) */
+.forecast-page .fc-cards-secondary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.forecast-page .fc-mini-card {
+  background-color: var(--fm-card);
+  border: 1px solid var(--fm-border);
+  border-radius: 16px;
+  padding: 0.9rem 1.15rem;
+  box-shadow: var(--fm-shadow);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.forecast-page .fc-mini-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.forecast-page .fc-mini-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.forecast-page .fc-mini-label {
+  font-size: 0.79rem;
+  font-weight: 500;
+  color: var(--fm-secondary);
+}
+
+.forecast-page .fc-mini-value {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--fm-heading);
+}
+
+.forecast-page .fc-mini-value--muted {
+  font-weight: 600;
+  color: var(--fm-body);
+}
+
+/* History Chart Card */
+.forecast-page .fc-history-card {
+  background-color: var(--fm-card);
+  border: 1px solid var(--fm-border);
+  border-radius: 20px;
+  padding: 1.2rem 1.4rem 1rem;
+  box-shadow: var(--fm-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.forecast-page .fc-history-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.forecast-page .fc-history-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--fm-heading);
+  letter-spacing: -0.015em;
+}
+
+.forecast-page .fc-history-meta {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--fm-secondary);
+}
+
+.forecast-page .fc-chart-wrap {
+  position: relative;
+  width: 100%;
+  min-height: 175px;
+}
+
+.forecast-page .fc-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.forecast-page .fc-chart-axis-text {
+  font-size: 11px;
+  fill: var(--fm-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-page .fc-chart-point {
+  cursor: pointer;
+}
+
+.forecast-page .fc-chart-point:focus-visible {
+  outline: none;
+}
+
+.forecast-page .fc-chart-tooltip {
+  position: absolute;
+  top: 4px;
+  z-index: 5;
+  min-width: 170px;
+  padding: 0.55rem 0.78rem;
+  background-color: var(--fm-heading);
+  color: #ffffff;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  pointer-events: none;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.2);
+}
+
+.forecast-page .fc-tooltip-time {
+  color: #bae6fd;
+  font-size: 0.74rem;
+  font-weight: 500;
+  margin-bottom: 0.1rem;
+}
+
+.forecast-page .fc-tooltip-value {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.forecast-page .fc-history-footer {
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--fm-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  font-size: 0.8rem;
+  color: var(--fm-body);
+}
+
+.forecast-page .fc-legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.forecast-page .fc-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.forecast-page .fc-legend-line {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background-color: var(--fm-chart);
+}
+
+.forecast-page .fc-legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  border: 2.5px solid var(--fm-accent);
+}
+
+.forecast-page .fc-legend-note {
+  color: var(--fm-secondary);
+  font-size: 0.76rem;
+}
+
+.forecast-page .fc-table-toggle {
+  border: 1px solid var(--fm-border);
+  background-color: #f8fcff;
+  color: var(--fm-primary-hover);
+  border-radius: 10px;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.forecast-page .fc-table-toggle:hover {
+  background-color: #e0f2fe;
+  border-color: #bae6fd;
+}
+
+.forecast-page .fc-table-toggle:focus-visible {
+  outline: 2px solid var(--fm-primary);
+  outline-offset: 2px;
+}
+
+/* Collapsible detail table */
+.forecast-page .fc-table-scroll {
+  overflow-x: auto;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.forecast-page .fc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.83rem;
+  min-width: 440px;
+}
+
+.forecast-page .fc-table thead th {
+  position: sticky;
+  top: 0;
+  background-color: var(--fm-card);
+  color: var(--fm-body);
+  font-weight: 600;
+  font-size: 0.76rem;
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+  border-bottom: 1px solid var(--fm-border);
+  white-space: nowrap;
+}
+
+.forecast-page .fc-table td {
+  padding: 0.55rem 0.65rem;
+  text-align: left;
+  border-bottom: 1px solid #f0f6fa;
+  color: var(--fm-heading);
+  white-space: nowrap;
+}
+
+.forecast-page .fc-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.forecast-page .fc-table tbody tr.is-ref-row td {
+  background-color: #f0fdfa;
+  font-weight: 600;
+}
+
+.forecast-page .fc-table .fc-num-col {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* State boxes */
+.forecast-page .fc-state-box {
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1rem;
+  gap: 0.4rem;
+}
+
+.forecast-page .fc-state-title {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--fm-heading);
+}
+
+.forecast-page .fc-state-desc {
+  margin: 0;
+  font-size: 0.83rem;
+  color: var(--fm-body);
+  max-width: 440px;
+  line-height: 1.45;
+}
+
+/* Spinners */
+.forecast-page .fc-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  display: inline-block;
+  animation: fc-sky-spin 0.75s linear infinite;
+}
+
+.forecast-page .fc-spinner--lg {
+  width: 22px;
+  height: 22px;
+  color: var(--fm-primary);
+}
+
+.forecast-page .fc-inline-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  color: var(--fm-body);
+  padding: 0.3rem 0;
+}
+
+@keyframes fc-sky-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Tablet */
+@media (max-width: 820px) {
+  .forecast-page .fc-filters-form {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .forecast-page .fc-submit-btn {
+    grid-column: span 2;
+    height: 44px;
+  }
+
+  .forecast-page .fc-cards-primary {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Mobile */
+@media (max-width: 560px) {
+  .forecast-page .fc-city-title {
+    font-size: 1.65rem;
+  }
+
+  .forecast-page .fc-filters-form {
+    grid-template-columns: 1fr;
+  }
+
+  .forecast-page .fc-submit-btn {
+    grid-column: auto;
+    width: 100%;
+  }
+
+  .forecast-page .fc-cards-secondary {
+    grid-template-columns: 1fr;
+  }
+
+  .forecast-page .fc-info-card,
+  .forecast-page .fc-history-card {
+    border-radius: 16px;
+    padding: 1.05rem;
+  }
+
+  .forecast-page .fc-hero-value {
+    font-size: 2.75rem;
+  }
+
+  .forecast-page .fc-ref-value {
+    font-size: 1.7rem;
+  }
+
+  .forecast-page .fc-mini-card {
+    padding: 0.85rem 1rem;
+  }
+}
+
+
+===== FILE: src\features\forecast\forecastApi.js =====
+const RAW_API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+
+export const API_BASE_URL = RAW_API_BASE_URL.replace(/\/+$/, "");
+
+class ApiError extends Error {
+  constructor(message, status = null, detail = null) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+function extractErrorDetail(payload, fallbackMessage) {
+  if (!payload) return fallbackMessage;
+  if (typeof payload.detail === "string") return payload.detail;
+  if (Array.isArray(payload.detail)) {
+    return payload.detail
+      .map((item) => {
+        if (typeof item === "string") return item;
+        const field = Array.isArray(item.loc)
+          ? item.loc[item.loc.length - 1]
+          : "";
+        return field ? `${field}: ${item.msg}` : item.msg;
+      })
+      .filter(Boolean)
+      .join("; ");
+  }
+  return fallbackMessage;
+}
+
+async function requestJson(path, options = {}) {
+  const url = `${API_BASE_URL}${path}`;
+  let response;
+
+  try {
+    response = await fetch(url, options);
+  } catch (err) {
+    if (err && err.name === "AbortError") {
+      throw err;
+    }
+    throw new ApiError(
+      "Không thể kết nối tới máy chủ dữ liệu. Vui lòng kiểm tra dịch vụ backend và thử lại.",
+      null,
+      null,
+    );
+  }
+
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    const detail = extractErrorDetail(
+      payload,
+      "Không thể xử lý yêu cầu lúc này. Vui lòng thử lại.",
+    );
+    throw new ApiError(detail, response.status, payload);
+  }
+
+  return payload;
+}
+
+/**
+ * GET /locations -> LocationResponse[]
+ */
+export async function fetchLocations({ signal } = {}) {
+  return requestJson("/locations", { signal });
+}
+
+/**
+ * GET /history -> HistoryResponse
+ * Strictly respects backend contract (location_id, start, end, limit, offset).
+ */
+export async function fetchHistory(
+  { locationId, start, end, limit = 1000, offset = 0 },
+  { signal } = {},
+) {
+  const params = new URLSearchParams({
+    location_id: locationId,
+    limit: String(limit),
+    offset: String(offset),
+  });
+  if (start) params.set("start", start);
+  if (end) params.set("end", end);
+
+  return requestJson(`/history?${params.toString()}`, { signal });
+}
+
+/**
+ * POST /predict -> PredictionResponse
+ * Request body strictly contains { location_id, timestamp_utc }.
+ * Never sends future or CAMS reference data.
+ */
+export async function fetchPrediction(
+  { locationId, timestampUtc },
+  { signal } = {},
+) {
+  return requestJson("/predict", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      location_id: locationId,
+      timestamp_utc: timestampUtc,
+    }),
+    signal,
+  });
+}
+
+export { ApiError };
+
+
+===== FILE: src\features\forecast\forecastUtils.js =====
+export const VALID_UTC_HOURS = [
+  "00:00",
+  "03:00",
+  "06:00",
+  "09:00",
+  "12:00",
+  "15:00",
+  "18:00",
+  "21:00",
+];
+
+// Matches the backend mock history timestamps (2025-01-01 00:00, 03:00, 06:00 UTC).
+export const DEFAULT_LOCATION_ID = "L02";
+export const DEFAULT_DATE_UTC = "2025-01-01";
+export const DEFAULT_HOUR_UTC = "06:00";
+export const DEFAULT_REFERENCE_UTC = "2025-01-01T06:00:00Z";
+export const MOCK_HISTORY_START_UTC = "2025-01-01T00:00:00Z";
+export const MOCK_HISTORY_END_UTC = "2025-01-01T06:00:00Z";
+export const HISTORY_WINDOW_DAYS = 7;
+export const HISTORY_PAGE_LIMIT = 1000;
+
+const LOCATION_DISPLAY_NAMES = {
+  L01: "Hà Nội",
+  L02: "Đà Nẵng",
+  L03: "London",
+  L04: "Cairo",
+  L05: "Sydney",
+};
+
+const DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function formatLocationLabel(location) {
+  if (!location) return "";
+  const displayName = LOCATION_DISPLAY_NAMES[location.location_id];
+  if (displayName && displayName !== location.name) {
+    return `${location.location_id} — ${displayName} (${location.name})`;
+  }
+  return `${location.location_id} — ${location.name}`;
+}
+
+export function formatLocationShort(location) {
+  if (!location) return "";
+  return LOCATION_DISPLAY_NAMES[location.location_id] || location.name;
+}
+
+/**
+ * Formats an ISO UTC timestamp in the location's IANA timezone for human-friendly display.
+ * Output example: "01/01/2025 13:00"
+ * Falls back to UTC string if timezone is missing or invalid.
+ */
+export function formatInTimezoneDisplay(isoString, timeZone) {
+  const ms = parseUtcTimestampMs(isoString);
+  if (!Number.isFinite(ms)) return "Chưa có dữ liệu";
+
+  if (typeof timeZone === "string" && timeZone.trim()) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: timeZone.trim(),
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).formatToParts(new Date(ms));
+
+      const map = {};
+      for (const part of parts) {
+        if (part.type !== "literal") map[part.type] = part.value;
+      }
+      const hour = map.hour === "24" ? "00" : map.hour;
+      return `${map.day}/${map.month}/${map.year} ${hour}:${map.minute}`;
+    } catch {
+      // Fallback to UTC below if browser rejects timezone identifier
+    }
+  }
+
+  return formatUtcDisplay(isoString);
+}
+
+export function formatInTimezoneAxisShort(isoString, timeZone, includeDate = true) {
+  const ms = parseUtcTimestampMs(isoString);
+  if (!Number.isFinite(ms)) return "";
+
+  if (typeof timeZone === "string" && timeZone.trim()) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: timeZone.trim(),
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).formatToParts(new Date(ms));
+
+      const map = {};
+      for (const part of parts) {
+        if (part.type !== "literal") map[part.type] = part.value;
+      }
+      const hour = map.hour === "24" ? "00" : map.hour;
+      if (!includeDate) return `${hour}:${map.minute}`;
+      return `${map.day}/${map.month} ${hour}:${map.minute}`;
+    } catch {
+      // Fallback to UTC below
+    }
+  }
+
+  return formatUtcAxisShort(isoString, includeDate);
+}
+
+export function getDateKeyInTimezone(isoString, timeZone) {
+  const ms = parseUtcTimestampMs(isoString);
+  if (!Number.isFinite(ms)) return "";
+  if (typeof timeZone === "string" && timeZone.trim()) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: timeZone.trim(),
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).formatToParts(new Date(ms));
+      const map = {};
+      for (const part of parts) {
+        if (part.type !== "literal") map[part.type] = part.value;
+      }
+      return `${map.year}-${map.month}-${map.day}`;
+    } catch {
+      // Fallback below
+    }
+  }
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/**
+ * Returns local date ("YYYY-MM-DD") and local clock ("HH:mm") for a UTC ISO timestamp
+ * inside the specified IANA timezone (never using browser local timezone).
+ */
+export function getLocalDateAndTimeParts(isoString, timeZone) {
+  const ms = parseUtcTimestampMs(isoString);
+  if (!Number.isFinite(ms)) return { date: "", time: "" };
+
+  const safeTz =
+    typeof timeZone === "string" && timeZone.trim() ? timeZone.trim() : "UTC";
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: safeTz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(new Date(ms));
+    const map = {};
+    for (const part of parts) {
+      if (part.type !== "literal") map[part.type] = part.value;
+    }
+    const hour = map.hour === "24" ? "00" : map.hour;
+    return {
+      date: `${map.year}-${map.month}-${map.day}`,
+      time: `${hour}:${map.minute}`,
+    };
+  } catch {
+    const d = new Date(ms);
+    return {
+      date: d.toISOString().slice(0, 10),
+      time: `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`,
+    };
+  }
+}
+
+/**
+ * Lists every valid 3-hour UTC grid timestamp whose local date equals localDateStr
+ * in the city's IANA timezone, sorted chronologically.
+ * Handles DST transitions and UTC day rollovers accurately.
+ */
+export function getLocalGridOptionsForDate(localDateStr, timeZone) {
+  if (!isValidUtcDateString(localDateStr)) return [];
+
+  const [year, month, day] = localDateStr.trim().split("-").map(Number);
+  const baseUtcMs = Date.UTC(year, month - 1, day, 0, 0, 0);
+  const options = [];
+
+  for (let offsetHours = -24; offsetHours <= 45; offsetHours += 3) {
+    const candidateMs = baseUtcMs + offsetHours * 3600 * 1000;
+    const utcIso = new Date(candidateMs)
+      .toISOString()
+      .replace(".000Z", "Z");
+    const local = getLocalDateAndTimeParts(utcIso, timeZone);
+    if (local.date === localDateStr.trim()) {
+      options.push({
+        utcIso,
+        localDate: local.date,
+        localTime: local.time,
+        utcLabel: formatUtcAxisShort(utcIso, true),
+      });
+    }
+  }
+
+  return options.sort(
+    (a, b) => parseUtcTimestampMs(a.utcIso) - parseUtcTimestampMs(b.utcIso),
+  );
+}
+
+/**
+ * Formats a concise local time range notice for the mock history window.
+ */
+export function formatLocalMockWindow(timeZone) {
+  const start = getLocalDateAndTimeParts(MOCK_HISTORY_START_UTC, timeZone);
+  const end = getLocalDateAndTimeParts(MOCK_HISTORY_END_UTC, timeZone);
+  if (!start.date || !end.date) {
+    return "01/01/2025, 00:00 – 06:00 UTC";
+  }
+  const fmtDate = (isoDate) => isoDate.split("-").reverse().join("/");
+  if (start.date === end.date) {
+    return `${fmtDate(start.date)}, ${start.time} – ${end.time}`;
+  }
+  return `${fmtDate(start.date)} ${start.time} – ${fmtDate(end.date)} ${end.time}`;
+}
+
+/**
+ * Validates that a chosen UTC timestamp lies strictly on the 3-hour UTC grid.
+ */
+export function isOnThreeHourUtcGrid(isoString) {
+  const ms = parseUtcTimestampMs(isoString);
+  if (!Number.isFinite(ms)) return false;
+  const d = new Date(ms);
+  return (
+    d.getUTCHours() % 3 === 0 &&
+    d.getUTCMinutes() === 0 &&
+    d.getUTCSeconds() === 0 &&
+    d.getUTCMilliseconds() === 0
+  );
+}
+
+export function isValidUtcDateString(dateStr) {
+  if (typeof dateStr !== "string") return false;
+  const match = DATE_REGEX.exec(dateStr.trim());
+  if (!match) return false;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+
+  const candidate = new Date(Date.UTC(year, month - 1, day));
+  return (
+    candidate.getUTCFullYear() === year &&
+    candidate.getUTCMonth() === month - 1 &&
+    candidate.getUTCDate() === day
+  );
+}
+
+export function buildUtcTimestamp(dateStr, hourStr) {
+  if (!isValidUtcDateString(dateStr) || !VALID_UTC_HOURS.includes(hourStr)) {
+    return null;
+  }
+  return `${dateStr.trim()}T${hourStr}:00Z`;
+}
+
+export function parseUtcTimestampMs(isoString) {
+  if (typeof isoString !== "string") return Number.NaN;
+  const parsed = Date.parse(isoString);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+export function addHoursUtc(isoString, hours) {
+  const ms = parseUtcTimestampMs(isoString);
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms + hours * 3600 * 1000)
+    .toISOString()
+    .replace(".000Z", "Z");
+}
+
+function pad2(value) {
+  return String(value).padStart(2, "0");
+}
+
+/**
+ * Formats an ISO UTC timestamp strictly in UTC (never converted to browser local time).
+ * Output example: "01/01/2025 06:00 UTC"
+ */
+export function formatUtcDisplay(isoString) {
+  const ms = parseUtcTimestampMs(isoString);
+  if (!Number.isFinite(ms)) return "—";
+  const d = new Date(ms);
+  return `${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${pad2(
+    d.getUTCHours(),
+  )}:${pad2(d.getUTCMinutes())} UTC`;
+}
+
+export function formatUtcAxisShort(isoString, includeDate = true) {
+  const ms = parseUtcTimestampMs(isoString);
+  if (!Number.isFinite(ms)) return "";
+  const d = new Date(ms);
+  const timePart = `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+  if (!includeDate) return timePart;
+  return `${pad2(d.getUTCDate())}/${pad2(d.getUTCMonth() + 1)} ${timePart}`;
+}
+
+export function formatPm25(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+  return value.toFixed(2);
+}
+
+export function formatSignedDiff(forecastValue, referenceValue) {
+  if (
+    typeof forecastValue !== "number" ||
+    !Number.isFinite(forecastValue) ||
+    typeof referenceValue !== "number" ||
+    !Number.isFinite(referenceValue)
+  ) {
+    return null;
+  }
+  const diff = forecastValue - referenceValue;
+  const sign = diff > 0 ? "+" : "";
+  return `${sign}${diff.toFixed(2)}`;
+}
+
+export function formatLocalTimestampRaw(localIsoWithoutTz) {
+  if (typeof localIsoWithoutTz !== "string") return "—";
+  // Backend sends naive timestamp_local (already shifted to location timezone).
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(
+    localIsoWithoutTz,
+  );
+  if (!match) return localIsoWithoutTz;
+  return `${match[3]}/${match[2]}/${match[1]} ${match[4]}:${match[5]}`;
+}
+
+export function validateForecastFilters(filters, locations) {
+  const errors = {};
+  const locationIds = new Set(locations.map((loc) => loc.location_id));
+
+  if (!filters.locationId) {
+    errors.locationId = "Vui lòng chọn địa điểm.";
+  } else if (locations.length > 0 && !locationIds.has(filters.locationId)) {
+    errors.locationId = "Địa điểm không nằm trong danh sách được hỗ trợ.";
+  }
+
+  if (!filters.date) {
+    errors.date = "Vui lòng chọn ngày tham chiếu (UTC).";
+  } else if (!isValidUtcDateString(filters.date)) {
+    errors.date = "Ngày không hợp lệ. Vui lòng dùng định dạng YYYY-MM-DD.";
+  }
+
+  if (!VALID_UTC_HOURS.includes(filters.hour)) {
+    errors.hour =
+      "Giờ UTC phải thuộc lưới 3 giờ: 00:00, 03:00, 06:00, 09:00, 12:00, 15:00, 18:00, 21:00.";
+  }
+
+  return errors;
+}
+
+export function findRecordAtTimestamp(records, targetIso) {
+  const targetMs = parseUtcTimestampMs(targetIso);
+  if (!Array.isArray(records) || !Number.isFinite(targetMs)) return null;
+  return (
+    records.find((record) => parseUtcTimestampMs(record.timestamp_utc) === targetMs) ||
+    null
+  );
+}
+
+/**
+ * Keeps only valid records at or before maxTimestampUtc, sorted ascending by UTC time.
+ */
+export function normalizeHistoryRecords(records, maxTimestampUtc) {
+  const maxMs = parseUtcTimestampMs(maxTimestampUtc);
+  const rawRecords = Array.isArray(records) ? records : [];
+  return rawRecords
+    .filter((record) => {
+      const recordMs = parseUtcTimestampMs(record?.timestamp_utc);
+      return Number.isFinite(recordMs) && (!Number.isFinite(maxMs) || recordMs <= maxMs);
+    })
+    .sort(
+      (a, b) =>
+        parseUtcTimestampMs(a.timestamp_utc) -
+        parseUtcTimestampMs(b.timestamp_utc),
+    );
+}
+
+/**
+ * Splits chronologically ordered plotted points into contiguous segments separated
+ * whenever the gap between consecutive observations exceeds expectedStepHours.
+ * Prevents drawing misleading straight lines across missing intervals.
+ */
+export function buildHistorySegments(plottedPoints, expectedStepHours = 3) {
+  if (!Array.isArray(plottedPoints) || plottedPoints.length === 0) return [];
+  const maxGapMs = expectedStepHours * 3600 * 1000;
+  const segments = [[plottedPoints[0]]];
+
+  for (let i = 1; i < plottedPoints.length; i += 1) {
+    const prev = plottedPoints[i - 1];
+    const curr = plottedPoints[i];
+    if (curr.ms - prev.ms <= maxGapMs) {
+      segments[segments.length - 1].push(curr);
+    } else {
+      segments.push([curr]);
+    }
+  }
+
+  return segments;
+}
+
+/**
+ * Builds an inclusive UTC window covering the last `days` days up to referenceTimestampUtc.
+ * Example (days = 7): [t - 168h, t].
+ */
+export function buildRecentHistoryWindow(
+  referenceTimestampUtc,
+  days = HISTORY_WINDOW_DAYS,
+) {
+  const end = addHoursUtc(referenceTimestampUtc, 0);
+  if (!end) return null;
+  const start = addHoursUtc(end, -days * 24);
+  if (!start) return null;
+  return { start, end };
+}
+
+/**
+ * Fetches history within the recent UTC window ending at referenceTimestampUtc.
+ * If the response reports more records than one page allows (e.g. total > 1000),
+ * fetches the tail page so the newest records up to `t` are returned instead of
+ * the oldest 1000 rows.
+ */
+export async function fetchLatestHistoryWindow(
+  fetchPage,
+  {
+    locationId,
+    referenceTimestampUtc,
+    windowDays = HISTORY_WINDOW_DAYS,
+    limit = HISTORY_PAGE_LIMIT,
+    signal,
+  },
+) {
+  const window = buildRecentHistoryWindow(referenceTimestampUtc, windowDays);
+  const start = window?.start;
+  const end = window?.end || referenceTimestampUtc;
+
+  const firstPayload = await fetchPage(
+    { locationId, start, end, limit, offset: 0 },
+    { signal },
+  );
+
+  const firstRaw = Array.isArray(firstPayload?.records)
+    ? firstPayload.records
+    : [];
+  const total =
+    typeof firstPayload?.total === "number"
+      ? firstPayload.total
+      : firstRaw.length;
+  const effectiveLimit =
+    typeof firstPayload?.limit === "number" && firstPayload.limit > 0
+      ? Math.min(limit, firstPayload.limit)
+      : limit;
+
+  let chosenRaw = firstRaw;
+  if (total > effectiveLimit) {
+    const tailOffset = Math.max(0, total - effectiveLimit);
+    const tailPayload = await fetchPage(
+      { locationId, start, end, limit: effectiveLimit, offset: tailOffset },
+      { signal },
+    );
+    chosenRaw = Array.isArray(tailPayload?.records)
+      ? tailPayload.records
+      : [];
+  }
+
+  const records = normalizeHistoryRecords(chosenRaw, end);
+  return {
+    records,
+    total,
+    start: start || null,
+    end,
+  };
+}
+
+
+===== FILE: src\features\forecast\forecastUtils.test.js =====
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  HISTORY_PAGE_LIMIT,
+  HISTORY_WINDOW_DAYS,
+  addHoursUtc,
+  buildHistorySegments,
+  buildRecentHistoryWindow,
+  buildUtcTimestamp,
+  fetchLatestHistoryWindow,
+  findRecordAtTimestamp,
+  formatInTimezoneDisplay,
+  formatLocalMockWindow,
+  formatLocationShort,
+  formatSignedDiff,
+  getLocalDateAndTimeParts,
+  getLocalGridOptionsForDate,
+  isOnThreeHourUtcGrid,
+  isValidUtcDateString,
+  normalizeHistoryRecords,
+  validateForecastFilters,
+} from "./forecastUtils.js";
+
+test("all 5 cities map local date/time cleanly onto the 3-hour UTC grid", () => {
+  const cases = [
+    ["Asia/Ho_Chi_Minh", "2025-01-01", ["01:00", "04:00", "07:00", "10:00", "13:00", "16:00", "19:00", "22:00"], "2024-12-31T18:00:00Z"],
+    ["Europe/London", "2025-01-01", ["00:00", "03:00", "06:00", "09:00", "12:00", "15:00", "18:00", "21:00"], "2025-01-01T00:00:00Z"],
+    ["Europe/London", "2025-07-01", ["01:00", "04:00", "07:00", "10:00", "13:00", "16:00", "19:00", "22:00"], "2025-07-01T00:00:00Z"],
+    ["Africa/Cairo", "2025-01-01", ["02:00", "05:00", "08:00", "11:00", "14:00", "17:00", "20:00", "23:00"], "2025-01-01T00:00:00Z"],
+    ["Africa/Cairo", "2025-07-01", ["00:00", "03:00", "06:00", "09:00", "12:00", "15:00", "18:00", "21:00"], "2025-06-30T21:00:00Z"],
+    ["Australia/Sydney", "2025-01-01", ["02:00", "05:00", "08:00", "11:00", "14:00", "17:00", "20:00", "23:00"], "2024-12-31T15:00:00Z"],
+    ["Australia/Sydney", "2025-07-01", ["01:00", "04:00", "07:00", "10:00", "13:00", "16:00", "19:00", "22:00"], "2025-06-30T15:00:00Z"],
+  ];
+
+  for (const [tz, date, expectedTimes, expectedFirstUtc] of cases) {
+    const options = getLocalGridOptionsForDate(date, tz);
+    assert.deepEqual(options.map((o) => o.localTime), expectedTimes);
+    assert.equal(options[0].utcIso, expectedFirstUtc);
+    for (const opt of options) {
+      assert.equal(isOnThreeHourUtcGrid(opt.utcIso), true);
+      const roundTrip = getLocalDateAndTimeParts(opt.utcIso, tz);
+      assert.equal(roundTrip.date, date);
+      assert.equal(roundTrip.time, opt.localTime);
+    }
+  }
+});
+
+test("handles London DST spring-forward and fall-back transitions and +24h UTC", () => {
+  const spring = getLocalGridOptionsForDate("2025-03-30", "Europe/London");
+  assert.equal(spring[0].utcIso, "2025-03-30T00:00:00Z");
+  assert.equal(spring[0].localTime, "00:00");
+  assert.equal(spring[1].utcIso, "2025-03-30T03:00:00Z");
+  assert.equal(spring[1].localTime, "04:00");
+  assert.equal(
+    formatInTimezoneDisplay(addHoursUtc(spring[0].utcIso, 24), "Europe/London"),
+    "31/03/2025 01:00",
+  );
+
+  const fall = getLocalGridOptionsForDate("2025-10-26", "Europe/London");
+  assert.equal(fall[0].utcIso, "2025-10-26T00:00:00Z");
+  assert.equal(fall[0].localTime, "01:00");
+  assert.equal(fall[1].utcIso, "2025-10-26T03:00:00Z");
+  assert.equal(fall[1].localTime, "03:00");
+  assert.equal(
+    formatInTimezoneDisplay(addHoursUtc(fall[0].utcIso, 24), "Europe/London"),
+    "27/10/2025 00:00",
+  );
+});
+
+test("UTC +24h rollover across year boundary", () => {
+  assert.equal(
+    addHoursUtc("2024-12-31T21:00:00Z", 24),
+    "2025-01-01T21:00:00Z",
+  );
+  assert.equal(
+    buildUtcTimestamp("2025-01-01", "06:00"),
+    "2025-01-01T06:00:00Z",
+  );
+});
+
+test("date and filter validation reject invalid inputs", () => {
+  assert.equal(isValidUtcDateString("2025-02-30"), false);
+  assert.equal(isValidUtcDateString("2024-02-29"), true);
+  assert.equal(isOnThreeHourUtcGrid("2025-01-01T04:00:00Z"), false);
+  assert.equal(isOnThreeHourUtcGrid("2025-01-01T06:30:00Z"), false);
+  const errs = validateForecastFilters(
+    { locationId: "L99", date: "2025-02-30", hour: "04:00" },
+    [{ location_id: "L01" }],
+  );
+  assert.equal(Object.keys(errs).length, 3);
+});
+
+test("normalizeHistoryRecords filters out future observations strictly after t", () => {
+  const raw = [
+    { timestamp_utc: "2025-01-01T09:00:00Z", pm2_5: 99 },
+    { timestamp_utc: "2025-01-01T03:00:00Z", pm2_5: 21 },
+    { timestamp_utc: "2025-01-01T00:00:00Z", pm2_5: 20 },
+    { timestamp_utc: "2025-01-01T06:00:00Z", pm2_5: 22 },
+    { timestamp_utc: "invalid", pm2_5: 10 },
+  ];
+  const normalized = normalizeHistoryRecords(raw, "2025-01-01T06:00:00Z");
+  assert.deepEqual(
+    normalized.map((r) => r.timestamp_utc),
+    [
+      "2025-01-01T00:00:00Z",
+      "2025-01-01T03:00:00Z",
+      "2025-01-01T06:00:00Z",
+    ],
+  );
+});
+
+test("buildHistorySegments splits line cleanly across missing 3-hour gaps", () => {
+  const pts = [
+    { ms: Date.parse("2025-01-01T00:00:00Z") },
+    { ms: Date.parse("2025-01-01T03:00:00Z") },
+    { ms: Date.parse("2025-01-01T09:00:00Z") },
+    { ms: Date.parse("2025-01-01T12:00:00Z") },
+  ];
+  const segments = buildHistorySegments(pts, 3);
+  assert.equal(segments.length, 2);
+  assert.equal(segments[0].length, 2);
+  assert.equal(segments[1].length, 2);
+});
+
+test("formatting helpers handle null values and matching timestamps", () => {
+  assert.equal(formatSignedDiff(21.1, 19.7), "+1.40");
+  assert.equal(formatSignedDiff(21.1, 21.1), "0.00");
+  assert.equal(formatSignedDiff(18.0, 21.1), "-3.10");
+  assert.equal(formatSignedDiff(21.1, null), null);
+  assert.equal(formatLocationShort({ location_id: "L02", name: "DaNang" }), "Đà Nẵng");
+  assert.equal(formatLocalMockWindow("Asia/Ho_Chi_Minh"), "01/01/2025, 07:00 – 13:00");
+  assert.equal(
+    findRecordAtTimestamp(
+      [{ timestamp_utc: "2025-01-01T06:00:00Z", pm2_5: 21.1 }],
+      "2025-01-01T06:00:00+00:00",
+    )?.pm2_5,
+    21.1,
+  );
+});
+
+function makeHourlySeries(count, startIso = "2025-01-01T00:00:00Z", stepHours = 3) {
+  const baseMs = Date.parse(startIso);
+  return Array.from({ length: count }, (_, idx) => ({
+    location_id: "L02",
+    timestamp_utc: new Date(baseMs + idx * stepHours * 3600 * 1000)
+      .toISOString()
+      .replace(".000Z", "Z"),
+    pm2_5: Number((10 + (idx % 30) * 0.5).toFixed(2)),
+  }));
+}
+
+test("buildRecentHistoryWindow computes exact 7-day UTC window across boundaries", () => {
+  assert.equal(HISTORY_WINDOW_DAYS, 7);
+  assert.deepEqual(buildRecentHistoryWindow("2025-01-03T06:00:00Z"), {
+    start: "2024-12-27T06:00:00Z",
+    end: "2025-01-03T06:00:00Z",
+  });
+  assert.deepEqual(buildRecentHistoryWindow("2024-03-01T00:00:00Z"), {
+    start: "2024-02-23T00:00:00Z",
+    end: "2024-03-01T00:00:00Z",
+  });
+  assert.equal(buildRecentHistoryWindow("invalid-timestamp"), null);
+});
+
+test("fetchLatestHistoryWindow makes a single request when total <= 1000", async () => {
+  const dataset = makeHourlySeries(57, "2025-01-01T00:00:00Z", 3);
+  const referenceTimestampUtc = dataset[dataset.length - 1].timestamp_utc;
+  const calls = [];
+
+  const result = await fetchLatestHistoryWindow(
+    async (params) => {
+      calls.push(params);
+      return {
+        location_id: params.locationId,
+        total: dataset.length,
+        limit: params.limit,
+        offset: params.offset,
+        records: dataset.slice(params.offset, params.offset + params.limit),
+      };
+    },
+    { locationId: "L02", referenceTimestampUtc },
+  );
+
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0], {
+    locationId: "L02",
+    start: addHoursUtc(referenceTimestampUtc, -7 * 24),
+    end: referenceTimestampUtc,
+    limit: HISTORY_PAGE_LIMIT,
+    offset: 0,
+  });
+  assert.equal(result.total, 57);
+  assert.equal(result.records.length, 57);
+  assert.equal(result.records[56].timestamp_utc, referenceTimestampUtc);
+});
+
+test("fetchLatestHistoryWindow fetches tail page when total > 1000 instead of oldest 1000", async () => {
+  const dataset = makeHourlySeries(1500, "2024-06-01T00:00:00Z", 3);
+  const referenceTimestampUtc = dataset[dataset.length - 1].timestamp_utc;
+  const calls = [];
+
+  const result = await fetchLatestHistoryWindow(
+    async (params) => {
+      calls.push(params);
+      return {
+        location_id: params.locationId,
+        total: dataset.length,
+        limit: params.limit,
+        offset: params.offset,
+        records: dataset.slice(params.offset, params.offset + params.limit),
+      };
+    },
+    { locationId: "L02", referenceTimestampUtc },
+  );
+
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].offset, 0);
+  assert.equal(calls[0].limit, 1000);
+  assert.equal(calls[1].offset, 500);
+  assert.equal(calls[1].limit, 1000);
+  assert.equal(result.total, 1500);
+  assert.equal(result.records.length, 1000);
+  assert.equal(result.records[0].timestamp_utc, dataset[500].timestamp_utc);
+  assert.equal(result.records[999].timestamp_utc, referenceTimestampUtc);
+});
+
+test("fetchLatestHistoryWindow handles full 4-year dataset (>10000 records) and server-capped limit", async () => {
+  const totalRecords = 11696;
+  const dataset = makeHourlySeries(totalRecords, "2022-10-31T00:00:00Z", 3);
+  const referenceTimestampUtc = dataset[dataset.length - 1].timestamp_utc;
+  const calls = [];
+
+  // Simulate backend capping page size at 500 while client asks for 1000
+  const result = await fetchLatestHistoryWindow(
+    async (params) => {
+      calls.push(params);
+      const serverLimit = Math.min(params.limit, 500);
+      return {
+        location_id: params.locationId,
+        total: dataset.length,
+        limit: serverLimit,
+        offset: params.offset,
+        records: dataset.slice(params.offset, params.offset + serverLimit),
+      };
+    },
+    { locationId: "L01", referenceTimestampUtc },
+  );
+
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].limit, 500);
+  assert.equal(calls[1].offset, totalRecords - 500);
+  assert.equal(result.records.length, 500);
+  assert.equal(
+    result.records[0].timestamp_utc,
+    dataset[totalRecords - 500].timestamp_utc,
+  );
+  assert.equal(result.records[499].timestamp_utc, referenceTimestampUtc);
+});
+
+test("fetchLatestHistoryWindow makes only one request at exact boundary total === 1000", async () => {
+  const dataset = makeHourlySeries(1000, "2024-08-01T00:00:00Z", 3);
+  const referenceTimestampUtc = dataset[dataset.length - 1].timestamp_utc;
+  let callCount = 0;
+
+  const result = await fetchLatestHistoryWindow(
+    async (params) => {
+      callCount += 1;
+      return {
+        location_id: params.locationId,
+        total: dataset.length,
+        limit: params.limit,
+        offset: params.offset,
+        records: dataset.slice(params.offset, params.offset + params.limit),
+      };
+    },
+    { locationId: "L03", referenceTimestampUtc },
+  );
+
+  assert.equal(callCount, 1);
+  assert.equal(result.records.length, 1000);
+  assert.equal(result.records[999].timestamp_utc, referenceTimestampUtc);
+});
+
+
+===== FILE: src\main.jsx =====
+import React from "react";
+import ReactDOM from "react-dom/client";
+
+import App from "./App.jsx";
+
+
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);
+
+
+===== FILE: src\pages\Forecast.jsx =====
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import ForecastFilters from "../features/forecast/components/ForecastFilters.jsx";
+import ForecastResult from "../features/forecast/components/ForecastResult.jsx";
+import PM25HistoryChart from "../features/forecast/components/PM25HistoryChart.jsx";
+import {
+  fetchHistory,
+  fetchLocations,
+  fetchPrediction,
+} from "../features/forecast/forecastApi.js";
+import {
+  DEFAULT_LOCATION_ID,
+  DEFAULT_REFERENCE_UTC,
+  addHoursUtc,
+  fetchLatestHistoryWindow,
+  findRecordAtTimestamp,
+  formatLocationShort,
+  getLocalDateAndTimeParts,
+  getLocalGridOptionsForDate,
+  isOnThreeHourUtcGrid,
+  isValidUtcDateString,
+} from "../features/forecast/forecastUtils.js";
+import "../features/forecast/forecast.css";
+
+function isAbortError(err) {
+  return Boolean(err && err.name === "AbortError");
+}
+
+export default function Forecast() {
+  const [locations, setLocations] = useState([]);
+  const [locationsLoading, setLocationsLoading] = useState(true);
+  const [locationsError, setLocationsError] = useState(null);
+
+  // User picks local city date/time; utcIso holds the exact 3-hour UTC grid timestamp.
+  const [draftFilters, setDraftFilters] = useState({
+    locationId: DEFAULT_LOCATION_ID,
+    localDate: "2025-01-01",
+    utcIso: DEFAULT_REFERENCE_UTC,
+  });
+  const [validationErrors, setValidationErrors] = useState({});
+
+  const [submittedRequest, setSubmittedRequest] = useState(null);
+
+  const [historyState, setHistoryState] = useState({
+    loading: false,
+    error: null,
+    records: [],
+    total: 0,
+  });
+
+  const [predictionState, setPredictionState] = useState({
+    loading: false,
+    error: null,
+    data: null,
+  });
+
+  const [referenceState, setReferenceState] = useState({
+    loading: false,
+    error: null,
+    record: null,
+  });
+
+  const locationsAbortRef = useRef(null);
+  const historyAbortRef = useRef(null);
+  const predictAbortRef = useRef(null);
+  const referenceAbortRef = useRef(null);
+
+  const historyReqIdRef = useRef(0);
+  const predictReqIdRef = useRef(0);
+  const referenceReqIdRef = useRef(0);
+  const hasAutoSubmittedRef = useRef(false);
+
+  const draftLocation = useMemo(
+    () =>
+      locations.find((item) => item.location_id === draftFilters.locationId) ||
+      null,
+    [locations, draftFilters.locationId],
+  );
+
+  const timeOptions = useMemo(
+    () =>
+      getLocalGridOptionsForDate(
+        draftFilters.localDate,
+        draftLocation?.timezone || "Asia/Ho_Chi_Minh",
+      ),
+    [draftFilters.localDate, draftLocation?.timezone],
+  );
+
+  const runHistoryFetch = useCallback((locationId, timestampUtc) => {
+    if (historyAbortRef.current) historyAbortRef.current.abort();
+    const controller = new AbortController();
+    historyAbortRef.current = controller;
+    const reqId = ++historyReqIdRef.current;
+
+    setHistoryState({
+      loading: true,
+      error: null,
+      records: [],
+      total: 0,
+    });
+
+    fetchLatestHistoryWindow(fetchHistory, {
+      locationId,
+      referenceTimestampUtc: timestampUtc,
+      signal: controller.signal,
+    })
+      .then(({ records, total }) => {
+        if (reqId !== historyReqIdRef.current) return;
+        setHistoryState({
+          loading: false,
+          error: null,
+          records,
+          total,
+        });
+      })
+      .catch((err) => {
+        if (isAbortError(err) || reqId !== historyReqIdRef.current) return;
+        setHistoryState({
+          loading: false,
+          error: err.message || "Không thể tải dữ liệu lịch sử.",
+          records: [],
+          total: 0,
+        });
+      });
+  }, []);
+
+  const runPredictionFetch = useCallback((locationId, timestampUtc) => {
+    if (predictAbortRef.current) predictAbortRef.current.abort();
+    const controller = new AbortController();
+    predictAbortRef.current = controller;
+    const reqId = ++predictReqIdRef.current;
+
+    setPredictionState({
+      loading: true,
+      error: null,
+      data: null,
+    });
+
+    fetchPrediction(
+      { locationId, timestampUtc },
+      { signal: controller.signal },
+    )
+      .then((payload) => {
+        if (reqId !== predictReqIdRef.current) return;
+        setPredictionState({
+          loading: false,
+          error: null,
+          data: payload,
+        });
+      })
+      .catch((err) => {
+        if (isAbortError(err) || reqId !== predictReqIdRef.current) return;
+        setPredictionState({
+          loading: false,
+          error: err.message || "Không thể thực hiện dự báo.",
+          data: null,
+        });
+      });
+  }, []);
+
+  const runReferenceFetch = useCallback((locationId, targetTimestampUtc) => {
+    if (referenceAbortRef.current) referenceAbortRef.current.abort();
+    const controller = new AbortController();
+    referenceAbortRef.current = controller;
+    const reqId = ++referenceReqIdRef.current;
+
+    if (!targetTimestampUtc) {
+      setReferenceState({ loading: false, error: null, record: null });
+      return;
+    }
+
+    setReferenceState({
+      loading: true,
+      error: null,
+      record: null,
+    });
+
+    fetchHistory(
+      {
+        locationId,
+        start: targetTimestampUtc,
+        end: targetTimestampUtc,
+        limit: 1,
+        offset: 0,
+      },
+      { signal: controller.signal },
+    )
+      .then((payload) => {
+        if (reqId !== referenceReqIdRef.current) return;
+        const exact = findRecordAtTimestamp(payload?.records, targetTimestampUtc);
+        setReferenceState({
+          loading: false,
+          error: null,
+          record: exact,
+        });
+      })
+      .catch((err) => {
+        if (isAbortError(err) || reqId !== referenceReqIdRef.current) return;
+        setReferenceState({
+          loading: false,
+          error: err.message || "Không thể tải dữ liệu tham chiếu.",
+          record: null,
+        });
+      });
+  }, []);
+
+  const executeForecast = useCallback(
+    (locationId, timestampUtc) => {
+      const targetTimestampUtc = addHoursUtc(timestampUtc, 24);
+      setSubmittedRequest({ locationId, timestampUtc, targetTimestampUtc });
+      runHistoryFetch(locationId, timestampUtc);
+      runPredictionFetch(locationId, timestampUtc);
+      runReferenceFetch(locationId, targetTimestampUtc);
+    },
+    [runHistoryFetch, runPredictionFetch, runReferenceFetch],
+  );
+
+  const loadLocations = useCallback(() => {
+    if (locationsAbortRef.current) locationsAbortRef.current.abort();
+    const controller = new AbortController();
+    locationsAbortRef.current = controller;
+
+    setLocationsLoading(true);
+    setLocationsError(null);
+
+    fetchLocations({ signal: controller.signal })
+      .then((data) => {
+        const list = Array.isArray(data) ? data : [];
+        setLocations(list);
+        setLocationsLoading(false);
+
+        if (list.length === 0) {
+          setLocationsError("Danh sách thành phố hiện đang trống.");
+          return;
+        }
+
+        const defaultLocation =
+          list.find((item) => item.location_id === DEFAULT_LOCATION_ID) ||
+          list[0];
+        const initialLocal = getLocalDateAndTimeParts(
+          DEFAULT_REFERENCE_UTC,
+          defaultLocation.timezone,
+        );
+
+        setDraftFilters({
+          locationId: defaultLocation.location_id,
+          localDate: initialLocal.date,
+          utcIso: DEFAULT_REFERENCE_UTC,
+        });
+
+        if (!hasAutoSubmittedRef.current) {
+          hasAutoSubmittedRef.current = true;
+          executeForecast(defaultLocation.location_id, DEFAULT_REFERENCE_UTC);
+        }
+      })
+      .catch((err) => {
+        if (isAbortError(err)) return;
+        setLocationsLoading(false);
+        setLocationsError(err.message || "Không thể tải danh sách thành phố.");
+      });
+  }, [executeForecast]);
+
+  useEffect(() => {
+    loadLocations();
+    return () => {
+      if (locationsAbortRef.current) locationsAbortRef.current.abort();
+      if (historyAbortRef.current) historyAbortRef.current.abort();
+      if (predictAbortRef.current) predictAbortRef.current.abort();
+      if (referenceAbortRef.current) referenceAbortRef.current.abort();
+    };
+  }, [loadLocations]);
+
+  const clearFieldError = (field) => {
+    setValidationErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  // Preserve exact UTC instant when switching city, updating local date/time.
+  const handleLocationChange = (newLocationId) => {
+    const newLoc = locations.find((item) => item.location_id === newLocationId);
+    setDraftFilters((prev) => {
+      if (!newLoc || !prev.utcIso) {
+        return { ...prev, locationId: newLocationId };
+      }
+      const converted = getLocalDateAndTimeParts(prev.utcIso, newLoc.timezone);
+      return {
+        locationId: newLocationId,
+        localDate: converted.date || prev.localDate,
+        utcIso: prev.utcIso,
+      };
+    });
+    clearFieldError("locationId");
+    clearFieldError("date");
+    clearFieldError("time");
+  };
+
+  // Recompute valid 3-hour UTC slots for new local date, preserving closest hour.
+  const handleDateChange = (newLocalDate) => {
+    const tz = draftLocation?.timezone || "UTC";
+    setDraftFilters((prev) => {
+      if (!isValidUtcDateString(newLocalDate)) {
+        return { ...prev, localDate: newLocalDate, utcIso: "" };
+      }
+      const nextOptions = getLocalGridOptionsForDate(newLocalDate, tz);
+      if (nextOptions.length === 0) {
+        return { ...prev, localDate: newLocalDate, utcIso: "" };
+      }
+      const prevLocalTime = prev.utcIso
+        ? getLocalDateAndTimeParts(prev.utcIso, tz).time
+        : "";
+      const exactMatch = nextOptions.find(
+        (opt) => opt.localTime === prevLocalTime,
+      );
+      if (exactMatch) {
+        return {
+          ...prev,
+          localDate: newLocalDate,
+          utcIso: exactMatch.utcIso,
+        };
+      }
+      const prevMinutes = prevLocalTime
+        ? Number(prevLocalTime.slice(0, 2)) * 60 + Number(prevLocalTime.slice(3, 5))
+        : 0;
+      const closest = nextOptions.reduce((best, opt) => {
+        const mins =
+          Number(opt.localTime.slice(0, 2)) * 60 +
+          Number(opt.localTime.slice(3, 5));
+        const bestMins =
+          Number(best.localTime.slice(0, 2)) * 60 +
+          Number(best.localTime.slice(3, 5));
+        return Math.abs(mins - prevMinutes) < Math.abs(bestMins - prevMinutes)
+          ? opt
+          : best;
+      }, nextOptions[0]);
+      return {
+        ...prev,
+        localDate: newLocalDate,
+        utcIso: closest.utcIso,
+      };
+    });
+    clearFieldError("date");
+    clearFieldError("time");
+  };
+
+  const handleUtcChange = (newUtcIso) => {
+    setDraftFilters((prev) => ({ ...prev, utcIso: newUtcIso }));
+    clearFieldError("time");
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const errors = {};
+    const validLocIds = new Set(locations.map((item) => item.location_id));
+
+    if (!draftFilters.locationId || !validLocIds.has(draftFilters.locationId)) {
+      errors.locationId = "Vui lòng chọn thành phố hợp lệ.";
+    }
+    if (!draftFilters.localDate || !isValidUtcDateString(draftFilters.localDate)) {
+      errors.date = "Vui lòng chọn ngày hợp lệ.";
+    }
+    if (!draftFilters.utcIso || !isOnThreeHourUtcGrid(draftFilters.utcIso)) {
+      errors.time = "Vui lòng chọn mốc giờ hợp lệ.";
+    }
+
+    setValidationErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    executeForecast(draftFilters.locationId, draftFilters.utcIso);
+  };
+
+  const hasPendingChanges = Boolean(
+    submittedRequest &&
+      draftFilters.utcIso &&
+      (draftFilters.locationId !== submittedRequest.locationId ||
+        draftFilters.utcIso !== submittedRequest.timestampUtc),
+  );
+
+  const submittedLocation = useMemo(
+    () =>
+      locations.find((item) => item.location_id === submittedRequest?.locationId) ||
+      null,
+    [locations, submittedRequest],
+  );
+
+  const observationAtT = useMemo(
+    () =>
+      findRecordAtTimestamp(
+        historyState.records,
+        submittedRequest?.timestampUtc,
+      ),
+    [historyState.records, submittedRequest],
+  );
+
+  const isSubmitting =
+    historyState.loading || predictionState.loading || referenceState.loading;
+
+  const displayedCityName = formatLocationShort(submittedLocation || draftLocation);
+
+  return (
+    <div className="forecast-page">
+      <header className="fc-page-header">
+        <div className="fc-city-block">
+          <div className="fc-city-row">
+            <svg
+              className="fc-city-pin"
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+              <circle cx="12" cy="10" r="2.8" />
+            </svg>
+            <h1 className="fc-city-title">
+              {displayedCityName || "Dự báo không khí"}
+            </h1>
+          </div>
+          <p className="fc-city-subtitle">
+            Chất lượng không khí PM2.5 và dự báo cho 24 giờ tiếp theo
+          </p>
+        </div>
+        <span className="fc-sim-label">
+          <span className="fc-sim-dot" aria-hidden="true" />
+          Dữ liệu mô phỏng
+        </span>
+      </header>
+
+      <ForecastFilters
+        locations={locations}
+        locationsLoading={locationsLoading}
+        locationsError={locationsError}
+        filters={draftFilters}
+        timeOptions={timeOptions}
+        selectedUtcIso={draftFilters.utcIso}
+        submittedCityName={formatLocationShort(submittedLocation)}
+        submittedTimestampUtc={submittedRequest?.timestampUtc || null}
+        submittedTimezone={submittedLocation?.timezone || null}
+        validationErrors={validationErrors}
+        isSubmitting={isSubmitting}
+        hasPendingChanges={hasPendingChanges}
+        onLocationChange={handleLocationChange}
+        onDateChange={handleDateChange}
+        onUtcChange={handleUtcChange}
+        onSubmit={handleSubmit}
+        onRetryLocations={loadLocations}
+      />
+
+      <ForecastResult
+        locationTimezone={submittedLocation?.timezone || null}
+        referenceTimestampUtc={submittedRequest?.timestampUtc || null}
+        targetTimestampUtc={submittedRequest?.targetTimestampUtc || null}
+        observationAtT={observationAtT}
+        historyCount={historyState.records.length}
+        historyLoading={historyState.loading}
+        historyError={historyState.error}
+        prediction={predictionState.data}
+        predictionLoading={predictionState.loading}
+        predictionError={predictionState.error}
+        referenceRecord={referenceState.record}
+        referenceLoading={referenceState.loading}
+        referenceError={referenceState.error}
+        onRetryHistory={() => {
+          if (submittedRequest) {
+            runHistoryFetch(
+              submittedRequest.locationId,
+              submittedRequest.timestampUtc,
+            );
+          }
+        }}
+        onRetryPrediction={() => {
+          if (submittedRequest) {
+            runPredictionFetch(
+              submittedRequest.locationId,
+              submittedRequest.timestampUtc,
+            );
+          }
+        }}
+        onRetryReference={() => {
+          if (submittedRequest) {
+            runReferenceFetch(
+              submittedRequest.locationId,
+              submittedRequest.targetTimestampUtc,
+            );
+          }
+        }}
+      />
+
+      <PM25HistoryChart
+        records={historyState.records}
+        totalRecords={historyState.total}
+        referenceTimestampUtc={submittedRequest?.timestampUtc || null}
+        locationTimezone={submittedLocation?.timezone || null}
+        loading={historyState.loading}
+        error={historyState.error}
+        onRetry={() => {
+          if (submittedRequest) {
+            runHistoryFetch(
+              submittedRequest.locationId,
+              submittedRequest.timestampUtc,
+            );
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+
+===== FILE: src\styles.css =====
+:root {
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+
+  /* Modern Environmental Dashboard — Fresh Sky & Mint (shared across Forecast & Statistics) */
+  --color-bg: #f0f9ff;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f8fcff;
+  --color-border: #e0eaf2;
+  --color-border-strong: #c8d9e6;
+
+  --color-text: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748b;
+
+  --color-primary: #0284c7;
+  --color-primary-hover: #0369a1;
+  --color-primary-soft: #e0f2fe;
+  --color-primary-border: #bae6fd;
+
+  --color-accent: #14b8a6;
+  --color-accent-dark: #0f766e;
+  --color-accent-soft: #f0fdfa;
+  --color-accent-border: #99f6e4;
+
+  --color-chart: #38bdf8;
+
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #fde68a;
+  --color-warning-text: #92400e;
+
+  --color-error-bg: #fef2f2;
+  --color-error-border: #fecaca;
+  --color-error-text: #991b1b;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 4px 16px rgba(2, 132, 199, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+
+  font-family: var(--font-sans);
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  line-height: 1.5;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+
+===== FILE: vite.config.js =====
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+
+export default defineConfig({
+  plugins: [react()],
+});
+

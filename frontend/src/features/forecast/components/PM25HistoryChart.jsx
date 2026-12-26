@@ -1,483 +1,369 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-
+import { useId, useMemo, useState } from "react";
+import { LOCATION_BY_ID } from "../../../shared/constants.js";
+import { computeNiceUpperBound } from "../../../shared/chartUtils.js";
 import {
-  buildHistorySegments,
-  formatInTimezoneAxisShort,
-  formatInTimezoneDisplay,
-  formatLocalMockWindow,
+  formatLocalDateTime,
   formatPm25,
-  getDateKeyInTimezone,
-  normalizeHistoryRecords,
-  parseUtcTimestampMs,
-} from "../forecastUtils.js";
+  formatShortLocalHour,
+  formatUtcDateTime,
+} from "../../../shared/formatters.js";
+import { useContainerWidth } from "../../../shared/useContainerWidth.js";
+import { splitSeriesSegments } from "../forecastUtils.js";
+import { IconChevronDown, IconInfo } from "../../../components/ui/Icons.jsx";
 
-function computeNiceUpperBound(maxValue) {
-  const safeMax = Number.isFinite(maxValue) && maxValue > 0 ? maxValue : 10;
-  const padded = safeMax * 1.25;
-  const rawStep = padded / 3;
-  const magnitude = 10 ** Math.floor(Math.log10(rawStep));
-  const normalized = rawStep / magnitude;
-
-  let stepFactor;
-  if (normalized <= 1) stepFactor = 1;
-  else if (normalized <= 2) stepFactor = 2;
-  else if (normalized <= 2.5) stepFactor = 2.5;
-  else if (normalized <= 5) stepFactor = 5;
-  else stepFactor = 10;
-
-  const step = stepFactor * magnitude;
-  const upper = Math.ceil(padded / step) * step;
-  return { upper, step };
-}
-
-function buildTicks(upper, step) {
-  const ticks = [];
-  const count = Math.round(upper / step);
-  for (let i = 0; i <= count; i += 1) {
-    ticks.push(Number((i * step).toFixed(4)));
-  }
-  return ticks;
-}
-
-function formatTickValue(val) {
-  if (Number.isInteger(val)) return String(val);
-  return val.toFixed(1);
-}
-
-function ChartIcon() {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <polyline points="3 17 9 11 13 15 21 7" />
-      <polyline points="17 7 21 7 21 11" />
-    </svg>
-  );
-}
-
-export default function PM25HistoryChart({
-  records,
-  totalRecords,
-  referenceTimestampUtc,
-  locationTimezone,
-  loading,
-  error,
-  onRetry,
-}) {
-  const containerRef = useRef(null);
-  const [chartWidth, setChartWidth] = useState(900);
-  const [activeIndex, setActiveIndex] = useState(null);
+export function PM25HistoryChart({ result }) {
+  const gradientId = useId().replace(/:/g, "");
+  const [containerRef, containerWidth] = useContainerWidth(920);
+  const [hoverIndex, setHoverIndex] = useState(null);
   const [showTable, setShowTable] = useState(false);
 
-  useEffect(() => {
-    const node = containerRef.current;
-    if (!node) return undefined;
+  const location = LOCATION_BY_ID[result.locationId] || LOCATION_BY_ID.L01;
+  const chartWidth = Math.max(320, containerWidth);
+  const chartHeight = chartWidth < 560 ? 250 : 300;
+  const margin = { top: 22, right: 26, bottom: 44, left: 48 };
+  const innerW = Math.max(120, chartWidth - margin.left - margin.right);
+  const innerH = Math.max(100, chartHeight - margin.top - margin.bottom);
 
-    const updateWidth = () => {
-      const measured = Math.floor(node.getBoundingClientRect().width);
-      if (measured > 0) setChartWidth(Math.max(260, measured));
-    };
+  const { allPoints, segments, yScale, xScale, ticks, targetIndex, lastHistoryIndex } = useMemo(() => {
+    const historyPts = (result.history || []).map((p, i) => ({
+      id: `h-${i}`,
+      timestampUtc: p.timestampUtc,
+      value: p.value,
+      kind: "history",
+    }));
 
-    updateWidth();
-
-    if (typeof ResizeObserver === "undefined") {
-      window.addEventListener("resize", updateWidth);
-      return () => window.removeEventListener("resize", updateWidth);
+    const combined = [...historyPts];
+    let targetIdx = -1;
+    if (result.targetTime && result.prediction !== null) {
+      targetIdx = combined.length;
+      combined.push({
+        id: "target-pred",
+        timestampUtc: result.targetTime,
+        value: result.prediction,
+        kind: "prediction",
+      });
     }
 
-    const observer = new ResizeObserver(updateWidth);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [loading, error, records.length]);
+    const values = combined
+      .map((p) => p.value)
+      .filter((v) => v !== null && v !== undefined && Number.isFinite(v));
+    if (result.referenceCams !== null) values.push(result.referenceCams);
 
-  useEffect(() => {
-    setActiveIndex(null);
-  }, [records, referenceTimestampUtc]);
+    const maxVal = values.length ? Math.max(...values) * 1.12 : 40;
+    const { upper, ticks: yTicks } = computeNiceUpperBound(maxVal, 4);
 
-  const refMs = parseUtcTimestampMs(referenceTimestampUtc);
+    const tMin = combined.length ? new Date(combined[0].timestampUtc).getTime() : 0;
+    const tMax = combined.length
+      ? new Date(combined[combined.length - 1].timestampUtc).getTime()
+      : 1;
+    const tSpan = Math.max(1, tMax - tMin);
 
-  const chartData = useMemo(() => {
-    const sorted = normalizeHistoryRecords(records, referenceTimestampUtc);
-    if (sorted.length === 0) return null;
+    const xOf = (isoStr) => margin.left + ((new Date(isoStr).getTime() - tMin) / tSpan) * innerW;
+    const yOf = (val) => margin.top + innerH - (val / upper) * innerH;
 
-    const firstIso = sorted[0].timestamp_utc;
-    const lastIso = sorted[sorted.length - 1].timestamp_utc;
-    const firstMs = parseUtcTimestampMs(firstIso);
-    const lastMs = parseUtcTimestampMs(lastIso);
-    const spanMultipleDays =
-      getDateKeyInTimezone(firstIso, locationTimezone) !==
-      getDateKeyInTimezone(lastIso, locationTimezone);
+    const historyWithCoords = historyPts.map((p, idx) => ({
+      ...p,
+      idx,
+      x: xOf(p.timestampUtc),
+      y: p.value !== null ? yOf(p.value) : null,
+    }));
 
-    const maxPm25 = Math.max(
-      ...sorted.map((r) => (typeof r.pm2_5 === "number" ? r.pm2_5 : 0)),
-    );
-    const { upper, step } = computeNiceUpperBound(maxPm25);
-    const yTicks = buildTicks(upper, step);
+    const validSegments = splitSeriesSegments(historyWithCoords);
 
     return {
-      points: sorted,
-      firstIso,
-      lastIso,
-      firstMs,
-      lastMs,
-      spanMultipleDays,
-      yMax: upper,
-      yTicks,
-    };
-  }, [records, referenceTimestampUtc, locationTimezone]);
-
-  const isCompact = chartWidth < 460;
-  const chartHeight = isCompact ? 168 : 188;
-  const margin = {
-    top: 16,
-    right: isCompact ? 16 : 24,
-    bottom: 32,
-    left: isCompact ? 38 : 46,
-  };
-  const innerWidth = Math.max(120, chartWidth - margin.left - margin.right);
-  const innerHeight = chartHeight - margin.top - margin.bottom;
-
-  const getX = (ms) => {
-    if (!chartData || chartData.firstMs === chartData.lastMs) {
-      return margin.left + innerWidth / 2;
-    }
-    const ratio = (ms - chartData.firstMs) / (chartData.lastMs - chartData.firstMs);
-    return margin.left + ratio * innerWidth;
-  };
-
-  const getY = (value) => {
-    if (!chartData || chartData.yMax === 0) return margin.top + innerHeight;
-    const clamped = Math.max(0, value);
-    return margin.top + innerHeight - (clamped / chartData.yMax) * innerHeight;
-  };
-
-  const xTickIndices = useMemo(() => {
-    if (!chartData) return [];
-    const n = chartData.points.length;
-    const maxTicks = isCompact ? 3 : 8;
-    if (n <= maxTicks) {
-      return chartData.points.map((_, idx) => idx);
-    }
-    const indices = new Set([0, n - 1]);
-    const step = (n - 1) / (maxTicks - 1);
-    for (let i = 1; i < maxTicks - 1; i += 1) {
-      indices.add(Math.round(i * step));
-    }
-    return Array.from(indices).sort((a, b) => a - b);
-  }, [chartData, isCompact]);
-
-  const plottedPoints = useMemo(() => {
-    if (!chartData) return [];
-    return chartData.points.map((record, idx) => {
-      const ms = parseUtcTimestampMs(record.timestamp_utc);
-      return {
-        record,
+      allPoints: combined.map((p, idx) => ({
+        ...p,
         idx,
-        ms,
-        x: getX(ms),
-        y: getY(record.pm2_5),
-        isReference: Number.isFinite(refMs) && ms === refMs,
-      };
-    });
-  }, [chartData, refMs, innerWidth, innerHeight]);
+        x: xOf(p.timestampUtc),
+        y: p.value !== null ? yOf(p.value) : null,
+      })),
+      segments: validSegments,
+      yScale: yOf,
+      xScale: xOf,
+      ticks: yTicks,
+      targetIndex: targetIdx,
+      lastHistoryIndex: historyPts.length - 1,
+    };
+  }, [result, innerW, innerH, margin.left, margin.top]);
 
-  // Break line & area whenever observations have a gap > 3 hours
-  const segments = useMemo(
-    () => buildHistorySegments(plottedPoints, 3),
-    [plottedPoints],
-  );
-  const hasGap = segments.length > 1;
-  const baselineY = (margin.top + innerHeight).toFixed(1);
+  const xLabelIndices = useMemo(() => {
+    const n = allPoints.length;
+    if (n <= 1) return n === 1 ? [0] : [];
+    const desired = chartWidth < 560 ? 4 : 6;
+    const step = Math.max(1, Math.floor((n - 1) / desired));
+    const list = [];
+    for (let i = 0; i < n; i += step) list.push(i);
+    if (list[list.length - 1] !== n - 1) list.push(n - 1);
+    return list;
+  }, [allPoints.length, chartWidth]);
 
-  const refPoint = plottedPoints.find((pt) => pt.isReference) || null;
-  const activePoint = activeIndex !== null ? plottedPoints[activeIndex] : null;
-  const tooltipWidth = 176;
-  const tooltipLeft = activePoint
-    ? Math.min(
-        Math.max(8, activePoint.x - tooltipWidth / 2),
-        Math.max(8, chartWidth - tooltipWidth - 8),
-      )
-    : 8;
-
-  const isTruncated =
-    typeof totalRecords === "number" && totalRecords > records.length;
-
-  const mockWindowLocal = formatLocalMockWindow(locationTimezone);
-
-  const spanSummary = chartData
-    ? chartData.points.length === 1
-      ? formatInTimezoneDisplay(chartData.firstIso, locationTimezone)
-      : `${formatInTimezoneAxisShort(chartData.firstIso, locationTimezone, true)} – ${formatInTimezoneAxisShort(chartData.lastIso, locationTimezone, true)}`
-    : "";
+  const activePoint = hoverIndex !== null ? allPoints[hoverIndex] : null;
+  const lastHistPt =
+    lastHistoryIndex >= 0 && allPoints[lastHistoryIndex]?.value !== null
+      ? allPoints[lastHistoryIndex]
+      : null;
+  const predPt = targetIndex >= 0 ? allPoints[targetIndex] : null;
+  const camsY = result.referenceCams !== null ? yScale(result.referenceCams) : null;
+  const camsX = result.targetTime ? xScale(result.targetTime) : null;
 
   return (
-    <section className="fc-history-card" aria-label="Diễn biến PM2.5">
-      <div className="fc-history-header">
-        <div className="fc-card-head-left">
-          <span className="fc-icon-badge fc-icon-badge--sky">
-            <ChartIcon />
-          </span>
-          <h2 className="fc-history-title">Diễn biến PM2.5</h2>
+    <section className="aq-section-card" aria-label="Biểu đồ PM2.5 lịch sử và dự báo">
+      <div className="aq-section-head">
+        <div>
+          <h2 className="aq-section-title">Diễn biến PM2.5 lịch sử 7 ngày &amp; dự báo t + 24h</h2>
+          <p className="aq-section-subtitle">
+            Chuỗi 3 giờ tại {location.name} (hiển thị theo giờ địa phương {location.timezone}).
+          </p>
         </div>
-        <span className="fc-history-meta tabular-nums">
-          {chartData
-            ? `${spanSummary} · ${plottedPoints.length}${isTruncated ? `/${totalRecords}` : ""} mốc · µg/m³`
-            : "µg/m³"}
+        <div className="fc-chart-legend" aria-label="Chú giải biểu đồ">
+          <span className="fc-legend-item">
+            <span className="fc-legend-line" />
+            <span>Lịch sử đến t</span>
+          </span>
+          <span className="fc-legend-item">
+            <span className="fc-legend-dot" />
+            <span>Dự báo t+24h</span>
+          </span>
+          {result.referenceCams !== null ? (
+            <span className="fc-legend-item">
+              <span className="fc-legend-diamond" />
+              <span>CAMS tham chiếu</span>
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="fc-chart-wrap" ref={containerRef}>
+        {activePoint ? (
+          <div className="fc-tooltip">
+            <div className="fc-tooltip__time">
+              {formatLocalDateTime(activePoint.timestampUtc, location.timezone)} ·{" "}
+              {activePoint.kind === "prediction" ? "Dự báo t+24h" : "Lịch sử"}
+            </div>
+            <div className="fc-tooltip__val">{formatPm25(activePoint.value)} µg/m³</div>
+            {activePoint.kind === "prediction" && result.referenceCams !== null ? (
+              <div className="fc-tooltip__time">
+                CAMS tham chiếu: {formatPm25(result.referenceCams)} µg/m³
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        <svg
+          className="fc-chart-svg"
+          width={chartWidth}
+          height={chartHeight}
+          viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+          role="img"
+          aria-label={`Biểu đồ nồng độ PM2.5 lịch sử và điểm dự báo sau 24 giờ tại ${location.name}`}
+          onMouseLeave={() => setHoverIndex(null)}
+        >
+          <defs>
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#0284c7" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#14b8a6" stopOpacity="0.02" />
+            </linearGradient>
+          </defs>
+
+          {/* Grid & Y ticks */}
+          {ticks.map((tick) => {
+            const y = yScale(tick);
+            return (
+              <g key={tick}>
+                <line
+                  x1={margin.left}
+                  y1={y}
+                  x2={chartWidth - margin.right}
+                  y2={y}
+                  stroke="#e2ecf5"
+                  strokeDasharray={tick === 0 ? undefined : "4 4"}
+                />
+                <text
+                  x={margin.left - 8}
+                  y={y + 4}
+                  textAnchor="end"
+                  fontSize="11"
+                  fill="#64748b"
+                  className="tabular-nums"
+                >
+                  {tick}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Area & Line segments (tach doan neu thieu du lieu) */}
+          {segments.map((seg, sIdx) => {
+            const linePath = seg
+              .map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+              .join(" ");
+            const baseY = margin.top + innerH;
+            const areaPath = `${linePath} L${seg[seg.length - 1].x.toFixed(1)},${baseY.toFixed(1)} L${seg[0].x.toFixed(1)},${baseY.toFixed(1)} Z`;
+            return (
+              <g key={`seg-${sIdx}`}>
+                {seg.length > 1 ? <path d={areaPath} fill={`url(#${gradientId})`} /> : null}
+                <path
+                  d={linePath}
+                  fill="none"
+                  stroke="#0284c7"
+                  strokeWidth="2.4"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+              </g>
+            );
+          })}
+
+          {/* Duong moc thoi diem t */}
+          {lastHistPt ? (
+            <g>
+              <line
+                x1={lastHistPt.x}
+                y1={margin.top}
+                x2={lastHistPt.x}
+                y2={margin.top + innerH}
+                stroke="#94a3b8"
+                strokeDasharray="3 4"
+              />
+              <text
+                x={lastHistPt.x}
+                y={margin.top - 7}
+                textAnchor="middle"
+                fontSize="10.5"
+                fontWeight="700"
+                fill="#475569"
+              >
+                t
+              </text>
+            </g>
+          ) : null}
+
+          {/* Duong noi net dut tu t toi t+24h */}
+          {lastHistPt && predPt ? (
+            <line
+              x1={lastHistPt.x}
+              y1={lastHistPt.y}
+              x2={predPt.x}
+              y2={predPt.y}
+              stroke="#0d9488"
+              strokeWidth="2.2"
+              strokeDasharray="5 4"
+            />
+          ) : null}
+
+          {/* Diem hien tai t */}
+          {lastHistPt ? (
+            <circle cx={lastHistPt.x} cy={lastHistPt.y} r="4.5" fill="#0284c7" stroke="#fff" strokeWidth="2" />
+          ) : null}
+
+          {/* Diem du bao t+24h */}
+          {predPt ? (
+            <circle cx={predPt.x} cy={predPt.y} r="6.5" fill="#14b8a6" stroke="#ffffff" strokeWidth="2.5" />
+          ) : null}
+
+          {/* Diem CAMS tham chieu (hinh thoi) */}
+          {camsX !== null && camsY !== null ? (
+            <polygon
+              points={`${camsX},${camsY - 6.5} ${camsX + 6.5},${camsY} ${camsX},${camsY + 6.5} ${camsX - 6.5},${camsY}`}
+              fill="#d97706"
+              stroke="#ffffff"
+              strokeWidth="1.5"
+            />
+          ) : null}
+
+          {/* Active hover highlight */}
+          {activePoint && activePoint.y !== null ? (
+            <circle
+              cx={activePoint.x}
+              cy={activePoint.y}
+              r="5.5"
+              fill={activePoint.kind === "prediction" ? "#14b8a6" : "#0284c7"}
+              stroke="#ffffff"
+              strokeWidth="2"
+              opacity="0.95"
+            />
+          ) : null}
+
+          {/* X Axis labels */}
+          {xLabelIndices.map((idx) => {
+            const pt = allPoints[idx];
+            if (!pt) return null;
+            return (
+              <text
+                key={`xl-${idx}`}
+                x={pt.x}
+                y={chartHeight - 14}
+                textAnchor={idx === 0 ? "start" : idx === allPoints.length - 1 ? "end" : "middle"}
+                fontSize="10.5"
+                fill="#64748b"
+                className="tabular-nums"
+              >
+                {formatShortLocalHour(pt.timestampUtc, location.timezone)}
+              </text>
+            );
+          })}
+
+          {/* Invisible hit targets for hover/keyboard */}
+          {allPoints.map((pt) =>
+            pt.value !== null ? (
+              <circle
+                key={`hit-${pt.id}`}
+                cx={pt.x}
+                cy={pt.y}
+                r="10"
+                fill="transparent"
+                onMouseEnter={() => setHoverIndex(pt.idx)}
+                onFocus={() => setHoverIndex(pt.idx)}
+                onBlur={() => setHoverIndex(null)}
+                tabIndex={0}
+                aria-label={`${formatLocalDateTime(pt.timestampUtc, location.timezone)}: ${formatPm25(pt.value)} µg/m³`}
+              />
+            ) : null
+          )}
+        </svg>
+      </div>
+
+      <div className="aq-chart-note">
+        <button
+          type="button"
+          className="aq-btn aq-btn--ghost aq-btn--sm"
+          aria-expanded={showTable}
+          onClick={() => setShowTable((prev) => !prev)}
+        >
+          <span>{showTable ? "Ẩn bảng chi tiết" : "Xem bảng chi tiết"}</span>
+          <IconChevronDown size={15} className={`fc-toggle-icon ${showTable ? "is-open" : ""}`} />
+        </button>
+        <IconInfo size={14} />
+        <span>
+          Tổng cộng {result.history.length} mốc lịch sử 3 giờ trước t
+          {result.isMock ? " (dữ liệu mô phỏng để xem trước giao diện)." : "."}
         </span>
       </div>
 
-      {loading ? (
-        <div className="fc-state-box" role="status" aria-live="polite">
-          <span className="fc-spinner fc-spinner--lg" aria-hidden="true" />
-          <p className="fc-state-title">Đang tải diễn biến PM2.5...</p>
+      {showTable ? (
+        <div className="aq-table-wrap">
+          <table className="aq-table">
+            <thead>
+              <tr>
+                <th>Loại mốc</th>
+                <th>Thời gian địa phương ({location.timezone})</th>
+                <th>Thời gian UTC</th>
+                <th className="aq-num">PM2.5 (µg/m³)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...allPoints].reverse().map((pt) => (
+                <tr key={`row-${pt.id}`} className={pt.kind === "prediction" ? "is-highlighted" : ""}>
+                  <td>{pt.kind === "prediction" ? "Dự báo t+24h" : "Lịch sử"}</td>
+                  <td className="tabular-nums">{formatLocalDateTime(pt.timestampUtc, location.timezone)}</td>
+                  <td className="tabular-nums">{formatUtcDateTime(pt.timestampUtc)}</td>
+                  <td className="aq-num">{formatPm25(pt.value)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ) : error ? (
-        <div className="fc-state-box" role="alert">
-          <p className="fc-state-title">Không thể tải dữ liệu lịch sử</p>
-          <p className="fc-state-desc">{error}</p>
-          <button type="button" className="fc-retry-btn" onClick={onRetry}>
-            Thử lại
-          </button>
-        </div>
-      ) : !chartData ? (
-        <div className="fc-state-box" role="status">
-          <p className="fc-state-title">Chưa có dữ liệu lịch sử</p>
-          <p className="fc-state-desc">
-            Dữ liệu mô phỏng hiện có trong khung{" "}
-            <strong className="tabular-nums">{mockWindowLocal}</strong>.
-          </p>
-        </div>
-      ) : (
-        <>
-          <div ref={containerRef} className="fc-chart-wrap">
-            <svg
-              className="fc-chart-svg"
-              width={chartWidth}
-              height={chartHeight}
-              viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-              role="img"
-              aria-label={`Biểu đồ diễn biến PM2.5 gồm ${plottedPoints.length} điểm dữ liệu`}
-            >
-              <defs>
-                <linearGradient id="aqSkyAreaFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.34" />
-                  <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.03" />
-                </linearGradient>
-              </defs>
-
-              {/* Soft horizontal gridlines */}
-              {chartData.yTicks.map((tick) => {
-                const y = getY(tick);
-                return (
-                  <g key={tick}>
-                    <line
-                      x1={margin.left}
-                      x2={margin.left + innerWidth}
-                      y1={y}
-                      y2={y}
-                      stroke={tick === 0 ? "#d2dde4" : "#edf2f5"}
-                      strokeWidth="1"
-                    />
-                    <text
-                      x={margin.left - 10}
-                      y={y + 4}
-                      textAnchor="end"
-                      className="fc-chart-axis-text"
-                    >
-                      {formatTickValue(tick)}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {/* Reference vertical marker */}
-              {refPoint && (
-                <line
-                  x1={refPoint.x}
-                  x2={refPoint.x}
-                  y1={margin.top}
-                  y2={margin.top + innerHeight}
-                  stroke="#14b8a6"
-                  strokeWidth="1.3"
-                  strokeDasharray="3 4"
-                  opacity="0.7"
-                />
-              )}
-
-              {/* Contiguous area & line segments (breaks cleanly across gaps) */}
-              {segments.map((segment, segIdx) => {
-                if (segment.length < 2) return null;
-                const dLine = segment
-                  .map(
-                    (pt, i) =>
-                      `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`,
-                  )
-                  .join(" ");
-                const first = segment[0];
-                const last = segment[segment.length - 1];
-                const dArea = `${dLine} L${last.x.toFixed(1)},${baselineY} L${first.x.toFixed(1)},${baselineY} Z`;
-
-                return (
-                  <g key={`seg-${segIdx}`}>
-                    <path d={dArea} fill="url(#aqSkyAreaFill)" />
-                    <path
-                      d={dLine}
-                      fill="none"
-                      stroke="#38bdf8"
-                      strokeWidth="2.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </g>
-                );
-              })}
-
-              {/* X-axis local time labels */}
-              {xTickIndices.map((idx) => {
-                const pt = plottedPoints[idx];
-                if (!pt) return null;
-                const anchor =
-                  plottedPoints.length === 1
-                    ? "middle"
-                    : idx === 0
-                      ? "start"
-                      : idx === plottedPoints.length - 1
-                        ? "end"
-                        : "middle";
-                return (
-                  <text
-                    key={pt.record.timestamp_utc}
-                    x={pt.x}
-                    y={margin.top + innerHeight + 20}
-                    textAnchor={anchor}
-                    className="fc-chart-axis-text"
-                  >
-                    {formatInTimezoneAxisShort(
-                      pt.record.timestamp_utc,
-                      locationTimezone,
-                      chartData.spanMultipleDays,
-                    )}
-                  </text>
-                );
-              })}
-
-              {/* Interactive points */}
-              {plottedPoints.map((pt) => {
-                const isActive = activeIndex === pt.idx;
-                const radius = pt.isReference ? 5.5 : isActive ? 5.2 : 4;
-                return (
-                  <g key={pt.record.timestamp_utc}>
-                    <circle
-                      cx={pt.x}
-                      cy={pt.y}
-                      r="14"
-                      fill="transparent"
-                      className="fc-chart-point"
-                      tabIndex={0}
-                      aria-label={`${formatInTimezoneDisplay(pt.record.timestamp_utc, locationTimezone)}: ${formatPm25(pt.record.pm2_5)} µg/m³`}
-                      onMouseEnter={() => setActiveIndex(pt.idx)}
-                      onMouseLeave={() => setActiveIndex(null)}
-                      onFocus={() => setActiveIndex(pt.idx)}
-                      onBlur={() => setActiveIndex(null)}
-                    />
-                    <circle
-                      cx={pt.x}
-                      cy={pt.y}
-                      r={radius}
-                      fill="#ffffff"
-                      stroke={pt.isReference ? "#14b8a6" : "#0284c7"}
-                      strokeWidth={pt.isReference || isActive ? 3 : 2.3}
-                      pointerEvents="none"
-                    />
-                  </g>
-                );
-              })}
-            </svg>
-
-            {activePoint && (
-              <div
-                className="fc-chart-tooltip"
-                style={{ left: `${tooltipLeft}px` }}
-                role="tooltip"
-              >
-                <div className="fc-tooltip-time tabular-nums">
-                  {formatInTimezoneDisplay(
-                    activePoint.record.timestamp_utc,
-                    locationTimezone,
-                  )}
-                </div>
-                <div className="fc-tooltip-value tabular-nums">
-                  {formatPm25(activePoint.record.pm2_5)} µg/m³
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="fc-history-footer">
-            <div className="fc-legend-items">
-              <span className="fc-legend-item">
-                <span className="fc-legend-line" aria-hidden="true" />
-                Nồng độ PM2.5
-              </span>
-              <span className="fc-legend-item">
-                <span className="fc-legend-dot" aria-hidden="true" />
-                Thời điểm tham chiếu
-              </span>
-              {hasGap && (
-                <span className="fc-legend-note">
-                  Khoảng ngắt biểu thị dữ liệu bị thiếu
-                </span>
-              )}
-            </div>
-
-            <button
-              type="button"
-              className="fc-table-toggle"
-              aria-expanded={showTable}
-              onClick={() => setShowTable((prev) => !prev)}
-            >
-              {showTable ? "Ẩn bảng chi tiết ▴" : "Xem bảng chi tiết ▾"}
-            </button>
-          </div>
-
-          {showTable && (
-            <div className="fc-table-scroll">
-              <table className="fc-table">
-                <thead>
-                  <tr>
-                    <th>Thời gian</th>
-                    <th className="fc-num-col">PM2.5 (µg/m³)</th>
-                    <th className="fc-num-col">24 giờ trước (µg/m³)</th>
-                    <th className="fc-num-col">Trung bình 24 giờ (µg/m³)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {plottedPoints.map((pt) => (
-                    <tr
-                      key={pt.record.timestamp_utc}
-                      className={pt.isReference ? "is-ref-row" : undefined}
-                    >
-                      <td className="tabular-nums">
-                        {formatInTimezoneDisplay(
-                          pt.record.timestamp_utc,
-                          locationTimezone,
-                        )}
-                      </td>
-                      <td className="fc-num-col">
-                        {formatPm25(pt.record.pm2_5)}
-                      </td>
-                      <td className="fc-num-col">
-                        {formatPm25(pt.record.pm25_lag_24h)}
-                      </td>
-                      <td className="fc-num-col">
-                        {formatPm25(pt.record.pm25_rolling_mean_24h)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
-      )}
+      ) : null}
     </section>
   );
 }

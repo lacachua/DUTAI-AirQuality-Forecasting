@@ -1,52 +1,66 @@
 :root {
-  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+  /* Palette: Fresh Sky & Mint */
+  --sky-50: #f0f9ff;
+  --sky-100: #e0f2fe;
+  --sky-200: #bae6fd;
+  --sky-300: #7dd3fc;
+  --sky-400: #38bdf8;
+  --sky-500: #0ea5e9;
+  --sky-600: #0284c7;
+  --sky-700: #0369a1;
+  --sky-800: #075985;
 
-  /* Modern Environmental Dashboard — Fresh Sky & Mint (shared across Forecast & Statistics) */
-  --color-bg: #f0f9ff;
-  --color-surface: #ffffff;
-  --color-surface-subtle: #f8fcff;
-  --color-border: #e0eaf2;
-  --color-border-strong: #c8d9e6;
+  --mint-50: #f0fdfa;
+  --mint-100: #ccfbf1;
+  --mint-200: #99f6e4;
+  --mint-400: #2dd4bf;
+  --mint-500: #14b8a6;
+  --mint-600: #0d9488;
+  --mint-700: #0f766e;
 
-  --color-text: #0f172a;
-  --color-text-secondary: #475569;
-  --color-text-muted: #64748b;
+  --amber-50: #fffbeb;
+  --amber-100: #fef3c7;
+  --amber-600: #d97706;
+  --amber-700: #b45309;
 
-  --color-primary: #0284c7;
-  --color-primary-hover: #0369a1;
-  --color-primary-soft: #e0f2fe;
-  --color-primary-border: #bae6fd;
+  --rose-50: #fff1f2;
+  --rose-100: #ffe4e6;
+  --rose-600: #e11d48;
+  --rose-700: #be123c;
 
-  --color-accent: #14b8a6;
-  --color-accent-dark: #0f766e;
-  --color-accent-soft: #f0fdfa;
-  --color-accent-border: #99f6e4;
+  --coral-500: #f97316;
+  --coral-600: #ea580c;
 
-  --color-chart: #38bdf8;
+  --ink-900: #0f172a;
+  --ink-800: #1e293b;
+  --ink-700: #334155;
+  --ink-600: #475569;
+  --ink-500: #64748b;
+  --ink-400: #94a3b8;
 
-  --color-warning-bg: #fffbeb;
-  --color-warning-border: #fde68a;
-  --color-warning-text: #92400e;
+  --surface: #ffffff;
+  --surface-muted: #f8fafc;
+  --surface-tinted: #f2f8fc;
+  --border-subtle: #e2ecf5;
+  --border-strong: #cbdbe8;
 
-  --color-error-bg: #fef2f2;
-  --color-error-border: #fecaca;
-  --color-error-text: #991b1b;
+  --bg-page: linear-gradient(160deg, #eef7fd 0%, #f3fbfa 48%, #f1f6fb 100%);
+  --gradient-hero: linear-gradient(135deg, #0284c7 0%, #0ea5a4 58%, #14b8a6 100%);
 
+  /* Elevation */
+  --shadow-sm: 0 2px 8px -2px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-card: 0 12px 30px -16px rgba(2, 132, 199, 0.16), 0 2px 8px rgba(15, 23, 42, 0.04);
+  --shadow-hero: 0 18px 34px -16px rgba(2, 132, 199, 0.42), 0 4px 12px rgba(20, 184, 166, 0.18);
+
+  /* Radii */
   --radius-sm: 10px;
-  --radius-md: 16px;
+  --radius-md: 14px;
   --radius-lg: 20px;
+  --radius-pill: 999px;
 
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 4px 16px rgba(2, 132, 199, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
-
-  font-family: var(--font-sans);
-  color: var(--color-text);
-  background-color: var(--color-bg);
-  line-height: 1.5;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
+  /* Layout */
+  --layout-max: 1120px;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 *,
@@ -55,18 +69,32 @@
   box-sizing: border-box;
 }
 
+html {
+  font-family: var(--font-sans);
+  color: var(--ink-900);
+  background: #f1f6fb;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
 body {
   margin: 0;
-  min-width: 320px;
   min-height: 100vh;
-  background-color: var(--color-bg);
-  color: var(--color-text);
+  background: var(--bg-page);
+  color: var(--ink-900);
+  line-height: 1.5;
 }
 
 button,
 input,
 select {
   font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sky-600);
+  outline-offset: 2px;
 }
 
 .tabular-nums {

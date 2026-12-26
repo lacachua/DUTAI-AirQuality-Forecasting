@@ -1,55 +1,48 @@
+import { IconChartBar, IconWind } from "../ui/Icons.jsx";
+import { DATASET_META, USE_MOCK } from "../../shared/constants.js";
 import "./AppLayout.css";
 
 const NAV_ITEMS = [
-  { id: "forecast", label: "Dự báo" },
-  { id: "statistics", label: "Thống kê" },
+  { id: "forecast", label: "Dự báo", icon: IconWind },
+  { id: "statistics", label: "Thống kê", icon: IconChartBar },
 ];
 
-function BrandMark() {
-  return (
-    <span className="app-brand-mark" aria-hidden="true">
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M3.5 9.5h11a2.75 2.75 0 1 0-2.6-3.6" />
-        <path d="M3.5 14h14a2.5 2.5 0 1 1-2.4 3.2" />
-        <path d="M3.5 18.5h6.5" />
-      </svg>
-    </span>
-  );
-}
-
-export default function AppLayout({ activePage, onNavigate, children }) {
+export function AppLayout({ activeTab, onTabChange, children }) {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <div className="app-header-inner">
-          <div className="app-brand">
-            <BrandMark />
-            <span className="app-brand-name">
-              Air<span className="app-brand-accent">Quality</span>
+        <div className="app-header__inner">
+          <a
+            href="#forecast"
+            className="app-brand"
+            onClick={(e) => {
+              e.preventDefault();
+              onTabChange("forecast");
+            }}
+          >
+            <span className="app-brand__mark">
+              <IconWind size={18} />
             </span>
-          </div>
+            <span className="app-brand__text">
+              <span className="app-brand__name">AeroSense AI</span>
+              <span className="app-brand__sub">DUT AI 3 · PM2.5 Forecasting</span>
+            </span>
+          </a>
 
-          <nav className="app-nav" aria-label="Điều hướng chính">
-            {NAV_ITEMS.map((item) => {
-              const isActive = activePage === item.id;
+          <nav className="app-nav" role="tablist" aria-label="Điều hướng chính">
+            {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+              const isActive = activeTab === id;
               return (
                 <button
-                  key={item.id}
+                  key={id}
                   type="button"
-                  className={`app-nav-link${isActive ? " is-active" : ""}`}
-                  aria-current={isActive ? "page" : undefined}
-                  onClick={() => onNavigate(item.id)}
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`app-nav__tab ${isActive ? "is-active" : ""}`}
+                  onClick={() => onTabChange(id)}
                 >
-                  {item.label}
+                  <Icon size={15} />
+                  <span>{label}</span>
                 </button>
               );
             })}
@@ -58,6 +51,23 @@ export default function AppLayout({ activePage, onNavigate, children }) {
       </header>
 
       <main className="app-main">{children}</main>
+
+      <footer className="app-footer">
+        <div className="app-footer__inner">
+          <div className="app-footer__sources">
+            <span>Nguồn dữ liệu:</span>
+            {DATASET_META.providers.map((provider) => (
+              <span key={provider} className="app-footer__tag">
+                {provider}
+              </span>
+            ))}
+          </div>
+          <span>
+            {USE_MOCK ? "Chế độ giao diện mẫu (Mock) · " : ""}
+            Dữ liệu mô hình khí quyển lịch sử ({DATASET_META.periodLabel}) — không phải trạm đo thời gian thực.
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }
