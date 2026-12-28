@@ -1,3 +1,3 @@
-feature_set,best_cv_rmse,model__n_estimators,model__min_samples_split,model__min_samples_leaf,model__max_features,model__max_depth
-F1,11.68695367901818,400,5,8,0.7,24
-F2,11.566760779590716,400,5,8,0.7,24
+feature_set,best_cv_mae,cv_mae_std,fold_1_mae,fold_2_mae,fold_3_mae,n_configs_tried,tuning_seconds,fit_seconds,model__n_estimators,model__min_samples_split,model__min_samples_leaf,model__max_features,model__max_depth
+F1,7.264799441104185,1.1967880755934088,6.675074776983755,6.477316951363784,8.642006594965018,12,423.53868260001764,37.06824529997539,400,5,8,0.7,24
+F2,7.213831507630431,1.1764725224010613,6.606194080033736,6.465428684202672,8.569871758654884,12,453.5722009000601,43.265637100092135,400,5,8,0.7,24
