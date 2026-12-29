@@ -1,28 +1,39 @@
-import { useState } from "react";
-
-import AppLayout from "./components/layout/AppLayout.jsx";
+import { useCallback, useEffect, useState } from "react";
+import { AppLayout } from "./components/layout/AppLayout.jsx";
 import Forecast from "./pages/Forecast.jsx";
-import "./styles.css";
+import Statistics from "./pages/Statistics.jsx";
 
-function StatisticsPlaceholder() {
-  return (
-    <section className="app-placeholder-card" aria-label="Trang thống kê">
-      <p className="app-placeholder-eyebrow">Thống kê dữ liệu</p>
-      <h2 className="app-placeholder-title">Thống kê &amp; Phân tích chất lượng không khí</h2>
-      <p className="app-placeholder-text">
-        Nội dung thống kê lịch sử và phân tích các yếu tố ảnh hưởng đang được
-        hoàn thiện và sẽ được cập nhật tại mục này.
-      </p>
-    </section>
-  );
+function parseHashTab() {
+  if (typeof window === "undefined") return "forecast";
+  const hash = window.location.hash.replace(/^#\/?/, "").toLowerCase();
+  if (hash === "statistics" || hash === "thong-ke") return "statistics";
+  return "forecast";
 }
 
 export default function App() {
-  const [activePage, setActivePage] = useState("forecast");
+  const [activeTab, setActiveTab] = useState(parseHashTab);
+
+  useEffect(() => {
+    const onHashChange = () => setActiveTab(parseHashTab());
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  const handleTabChange = useCallback((nextTab) => {
+    const normalized = nextTab === "statistics" ? "statistics" : "forecast";
+    setActiveTab(normalized);
+    if (typeof window !== "undefined") {
+      const nextHash = `#${normalized}`;
+      if (window.location.hash !== nextHash) {
+        window.history.replaceState(null, "", nextHash);
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
 
   return (
-    <AppLayout activePage={activePage} onNavigate={setActivePage}>
-      {activePage === "forecast" ? <Forecast /> : <StatisticsPlaceholder />}
+    <AppLayout activeTab={activeTab} onTabChange={handleTabChange}>
+      {activeTab === "statistics" ? <Statistics /> : <Forecast />}
     </AppLayout>
   );
 }
