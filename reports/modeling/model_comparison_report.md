@@ -131,9 +131,33 @@ Thực tế cực đại trên Validation: **186.300 µg/m³** (`L01` Hanoi). T�
   - **Tối ưu MAE tổng thể (bảng chính):** **XGBoost Global Tuned (F2)** đạt Validation MAE thấp nhất **`6.8128 µg/m³`** (cải thiện **12.56%** so với Persistence), thời gian refit nhanh (`1.89s`), kích thước artifact nhỏ (`~0.56 MB`), nhưng tối ưu L1 (`reg:absoluteerror`) gây nén dự báo mạnh ở các đỉnh PM2.5 `> 50 µg/m³` (bias `-30.682 µg/m³`, RMSE `12.8463 µg/m³`).
   - **Tối ưu RMSE / R² (bảng chính):** **Random Forest Tuned (F2)** đạt RMSE tốt nhất bảng chính **`12.2767 µg/m³`** và R² **`0.6280`** (MAE `6.9348 µg/m³`), độ ổn định qua 5 seed cao, nhưng thời gian refit dài (`43.27s`) và kích thước pipeline `.joblib` lớn (`~122.7 MB`).
   - **Cân bằng vùng PM2.5 cao (nhánh mở rộng):** **XGBoost Delta (F2)** đánh đổi `+0.0501 µg/m³` MAE (`6.8629 µg/m³`) để cải thiện mạnh RMSE (`12.3606 µg/m³`), R² (`0.6229`) và giảm bias vùng `> 50 µg/m³` từ `-30.682` lên `-23.327 µg/m³` (vẫn còn underprediction đáng kể so với đỉnh thực tế `186.3 µg/m³`, không giải quyết triệt để cực trị), với cùng chi phí triển khai 1 mô hình nhẹ.
-- **Quy trình chốt mô hình production (bảo toàn tính khách quan của tập Test):**
-  - Nhóm cần thống nhất ưu tiên nghiệp vụ (ưu tiên MAE tổng thể vs cân bằng RMSE/cảnh báo đỉnh PM2.5 cao + dung lượng phục vụ) để **chốt duy nhất một mô hình production dựa hoàn toàn trên kết quả Validation ở báo cáo này**.
-  - Tập **Test** (`14.560` mẫu, `11/2025–10/2026`) **chỉ được dùng một lần duy nhất để đánh giá cuối cùng cho mô hình đã chốt** — tuyệt đối không chạy nhiều ứng viên lên Test rồi mới chọn mô hình thắng cuộc.
+- **Quy trình chốt mô hình production (đã hoàn tất tại M04, bảo toàn tính khách quan của tập Test):**
+  - Chi tiết so sánh đầy đủ **15 cấu hình ứng viên** (kèm phân tích F1/F2, vùng PM2.5 cao, residual, benchmark chi phí suy luận cục bộ và quyết định chốt) được trình bày tại [`notebooks/04_Model_Comparison.ipynb`](../../notebooks/04_Model_Comparison.ipynb) và lưu dạng machine-readable tại [`selected_model_config.json`](selected_model_config.json).
+  - Theo đúng quy tắc ưu tiên Validation MAE chưa làm tròn của M04 (`src/model_selection.py`), **mô hình chính thức duy nhất được chốt cho M06 là `XGBoost Global Tuned (F2)`** (`model_version: m04-xgb-global-f2-v1`, `random_state: 42`, Validation MAE `6.812836 µg/m³`, giảm `12.56%` so với Persistence, vượt Persistence tại 5/5 thành phố, dung lượng artifact `~0.57 MB`).
+  - `XGBoost Delta (F2)` (`MAE 6.8629`, `RMSE 12.3606`, `R² 0.6229`) và `Random Forest Tuned (F2)` (`MAE 6.9348`, `RMSE 12.2767`, `R² 0.6280`) được ghi nhận minh bạch là các đối chứng có ưu thế hơn ở RMSE/R² hoặc vùng đỉnh PM2.5 cao, nhưng không đảo ngược quy tắc MAE chính.
+  - Tập **Test** (`14.560` mẫu, `11/2025–10/2026`) **chỉ được dùng một lần duy nhất trong M06 để đánh giá cuối cùng cho mô hình đã chốt** — không chạy nhiều ứng viên lên Test hay điều chỉnh lại mô hình sau khi xem kết quả Test.
+- **Hướng dẫn bàn giao và tái tạo tối giản cho M06 (khi không có sẵn file `.joblib` vì `backend/model/*` bị `.gitignore`):**
+  1. **Cách 1 (dùng trực tiếp artifacts local đã xác minh):** load `backend/model/xgboost/xgboost_f2_tuned.joblib` và `backend/model/xgboost/xgboost_f2_preprocessor.joblib`.
+  2. **Cách 2 (tái tạo đúng pipeline từ `selected_model_config.json` trên Train, không tuning lại — đã xác minh tái lập khớp predictions Validation tới `7.11e-15`):**
+
+```python
+import json
+from pathlib import Path
+from sklearn.pipeline import Pipeline
+from xgboost import XGBRegressor
+from src.model_selection import clip_negative_predictions
+from src.preprocessing import TARGET_COL, build_preprocessor, get_split_dataframes, load_split_dataset
+
+cfg = json.loads(Path("reports/modeling/selected_model_config.json").read_text(encoding="utf-8"))
+train_df, val_df, test_df = get_split_dataframes(load_split_dataset())
+pipeline = Pipeline([
+    ("preprocessor", build_preprocessor(feature_set=cfg["feature_set"], use_scaler=cfg["preprocessing"]["use_scaler"])),
+    ("model", XGBRegressor(**cfg["hyperparameters"], random_state=cfg["random_state"], n_jobs=-1)),
+])
+pipeline.fit(train_df, train_df[TARGET_COL].to_numpy())
+# Đánh giá 1 lần trên test_df, áp dụng hậu xử lý clip_negative_predictions(), rồi lưu backend/model/best_model.joblib
+```
+
 - **Phân biệt artifacts đã chuẩn hóa và artifacts lịch sử (PR #23):**
-  - *Đã chuẩn hóa (dùng cho so sánh hiện tại):* `cv_fold_summary.csv`, `model_comparison_*.csv`, `model_comparison_report.md`, 4 biểu đồ `figures/model_comparison_*.png`, các file `ridge_*`, `random_forest_*`, `xgboost_val_*`, `xgboost_tuned_*`, `xgboost_delta_*`, `xgboost_search_results.csv`, `xgboost_refined_cv_results.csv`, `xgboost_best_params.json`.
+  - *Đã chuẩn hóa (M01–M04):* `cv_fold_summary.csv`, `model_comparison_*.csv`, `model_comparison_report.md`, `selected_model_config.json`, các biểu đồ `figures/model_comparison_*.png` và `figures/m04_*.png`, các file `ridge_*`, `random_forest_*`, `xgboost_val_*`, `xgboost_tuned_*`, `xgboost_delta_*`, `xgboost_search_results.csv`, `xgboost_refined_cv_results.csv`, `xgboost_best_params.json`.
   - *Lịch sử PR #23 (giữ nguyên để đối chiếu, không gộp vào bảng xếp hạng mới):* `03b_XGBoost_PerCity.ipynb`, `xgboost_percity_*`, `xgboost_baseline_report.md`, `xgboost_tuning_analysis_report.md`, và 2 biểu đồ cũ `figures/xgboost_f2_seed0_mae_by_city.png`, `figures/xgboost_f2_tuned_seed0_actual_vs_predicted.png`.

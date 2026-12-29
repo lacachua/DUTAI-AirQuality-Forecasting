@@ -1,0 +1,159 @@
+{
+  "model": "XGBoost Global Tuned",
+  "estimator_class": "xgboost.XGBRegressor",
+  "feature_set": "F2",
+  "training_stage": "tuned",
+  "target_type": "absolute_pm25",
+  "target_column": "pm25_t_plus24",
+  "prediction_horizon_hours": 24,
+  "random_state": 42,
+  "hyperparameters": {
+    "objective": "reg:absoluteerror",
+    "max_depth": 6,
+    "min_child_weight": 13,
+    "learning_rate": 0.05,
+    "n_estimators": 147,
+    "subsample": 0.6062545626964776,
+    "colsample_bytree": 0.6783766633467947,
+    "gamma": 0.010943804457233497,
+    "reg_alpha": 0.012471158839664204,
+    "reg_lambda": 0.24004031282525784
+  },
+  "preprocessing": {
+    "builder": "data.collection.preprocessing.build_preprocessor",
+    "feature_set": "F2",
+    "use_scaler": false,
+    "numeric_imputer": "median",
+    "cyclical_imputer": "median",
+    "categorical_encoder": "OneHotEncoder(categories=[L01..L05], handle_unknown='ignore')",
+    "input_features": [
+      "pm2_5",
+      "pm10",
+      "carbon_monoxide",
+      "nitrogen_dioxide",
+      "sulphur_dioxide",
+      "ozone",
+      "temperature_2m",
+      "relative_humidity_2m",
+      "wind_speed_10m",
+      "precipitation",
+      "pm25_lag_24h",
+      "pm25_rolling_mean_24h",
+      "month_sin",
+      "month_cos",
+      "hour_sin",
+      "hour_cos",
+      "wind_dir_sin",
+      "wind_dir_cos",
+      "location_id"
+    ],
+    "n_input_features": 19,
+    "encoded_features": [
+      "pm2_5",
+      "pm10",
+      "carbon_monoxide",
+      "nitrogen_dioxide",
+      "sulphur_dioxide",
+      "ozone",
+      "temperature_2m",
+      "relative_humidity_2m",
+      "wind_speed_10m",
+      "precipitation",
+      "pm25_lag_24h",
+      "pm25_rolling_mean_24h",
+      "month_sin",
+      "month_cos",
+      "hour_sin",
+      "hour_cos",
+      "wind_dir_sin",
+      "wind_dir_cos",
+      "location_id_L01",
+      "location_id_L02",
+      "location_id_L03",
+      "location_id_L04",
+      "location_id_L05"
+    ],
+    "n_encoded_features": 23
+  },
+  "postprocessing": {
+    "clip_negative_to_zero": true,
+    "round_before_metrics": false,
+    "observed_negative_val_predictions": 0
+  },
+  "target_inverse_transform": {
+    "mode": "identity",
+    "formula": "predicted_pm25 = max(0.0, raw_prediction)"
+  },
+  "selection_split": "val",
+  "selection_metric": "mae",
+  "selection_rule": "Lowest unrounded Validation MAE on seed 42 across all 15 valid candidates (must strictly beat Persistence; tie-break by lowest RMSE, then highest R2).",
+  "validation_metrics": {
+    "seed": 42,
+    "n_samples": 7320,
+    "mae": 6.8128361064798195,
+    "rmse": 12.846321464528815,
+    "r2": 0.5927280548393293,
+    "bias": -1.5870422012900394,
+    "mae_improvement_vs_persistence_ug_m3": 0.9783524052285753,
+    "mae_improvement_vs_persistence_pct": 12.557165107201973,
+    "cv_3fold_mae_mean": 7.060480790839629,
+    "cv_3fold_mae_std": 1.3567994905471146,
+    "stability_5seed_0_to_4": {
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "mae_mean": 6.822935772246676,
+      "mae_std": 0.012887804278937496,
+      "rmse_mean": 12.882545775246324,
+      "rmse_std": 0.04409442295512633,
+      "r2_mean": 0.5904241108309143,
+      "r2_std": 0.002801642769512996
+    }
+  },
+  "runner_up_reference": {
+    "model": "XGBoost Delta",
+    "feature_set": "F2",
+    "val_mae": 6.862892929773047,
+    "val_rmse": 12.360570688921165,
+    "val_r2": 0.6229456382624423,
+    "note": "Better RMSE/R2 and lower high-PM2.5 underprediction bias, but higher overall Validation MAE (+0.0501 ug/m3); recorded as alternative reference without overturning primary MAE rule."
+  },
+  "artifact_path": "backend/model/xgboost/xgboost_f2_tuned.joblib",
+  "preprocessor_artifact_path": "backend/model/xgboost/xgboost_f2_preprocessor.joblib",
+  "best_params_reference": "reports/modeling/tuning/xgboost_best_params.json",
+  "model_version": "m04-xgb-global-f2-v1",
+  "artifact_verification": {
+    "verified_on_val_raw_input": true,
+    "max_abs_diff_vs_saved_val_predictions": 7.105427357601002e-15,
+    "artifact_total_size_mb": 0.5664
+  },
+  "dataset": {
+    "path": "data/final/dataset_24h_split.parquet",
+    "sha256": "374d3e0b942881f0bccd4d4c433f046be4e7e5aeea4f8d862e393e06141accf5",
+    "train_rows": 36440,
+    "val_rows": 7320,
+    "test_used_in_m04": false
+  },
+  "environment": {
+    "python": "3.12.14",
+    "scikit_learn": "1.9.1",
+    "xgboost": "3.4.1",
+    "joblib": "1.6.0",
+    "pandas": "2.3.3",
+    "numpy": "2.5.5"
+  },
+  "m06_handoff": {
+    "instruction": "Do not re-tune or change model selection after inspecting Test results.",
+    "steps": [
+      "Load selected_model_config.json and verify dataset SHA-256.",
+      "Load backend/model/xgboost/xgboost_f2_tuned.joblib and xgboost_f2_preprocessor.joblib (or refit identical Pipeline on Train with random_state=42 and official hyperparameters).",
+      "Transform Test split using the Train-fitted F2 preprocessor (use_scaler=False), predict, and apply clip_negative_predictions (clip >= 0.0).",
+      "Evaluate once on Test alongside Persistence baseline (MAE, RMSE, R2 overall and by location).",
+      "Package preprocessor + estimator into backend/model/best_model.joblib (Pipeline) and export Test predictions for M07 (SHAP) and W03 (Backend serving)."
+    ]
+  }
+}
