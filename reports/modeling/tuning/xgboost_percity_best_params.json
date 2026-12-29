@@ -1,0 +1,72 @@
+{
+  "L01": {
+    "max_depth": 3,
+    "min_child_weight": 9,
+    "subsample": 0.9140467847734738,
+    "colsample_bytree": 0.744056803848631,
+    "gamma": 0.7057397344188008,
+    "reg_lambda": 30.169532978264062,
+    "reg_alpha": 0.005794889986916386,
+    "objective": "reg:absoluteerror",
+    "n_estimators": 308,
+    "best_iteration_median": 308.0,
+    "learning_rate": 0.05,
+    "cv_mae": 14.62991495067991
+  },
+  "L02": {
+    "max_depth": 3,
+    "min_child_weight": 16,
+    "subsample": 0.5115951840496811,
+    "colsample_bytree": 0.7170595334981363,
+    "gamma": 1.0949804420988714,
+    "reg_lambda": 0.25319728747280906,
+    "reg_alpha": 0.0017192416605509358,
+    "objective": "reg:absoluteerror",
+    "n_estimators": 104,
+    "best_iteration_median": 104.0,
+    "learning_rate": 0.05,
+    "cv_mae": 5.68162149577743
+  },
+  "L03": {
+    "max_depth": 3,
+    "min_child_weight": 16,
+    "subsample": 0.5115951840496811,
+    "colsample_bytree": 0.7170595334981363,
+    "gamma": 1.0949804420988714,
+    "reg_lambda": 0.25319728747280906,
+    "reg_alpha": 0.0017192416605509358,
+    "objective": "reg:absoluteerror",
+    "n_estimators": 132,
+    "best_iteration_median": 132.0,
+    "learning_rate": 0.05,
+    "cv_mae": 4.284221980139204
+  },
+  "L04": {
+    "max_depth": 3,
+    "min_child_weight": 9,
+    "subsample": 0.9140467847734738,
+    "colsample_bytree": 0.744056803848631,
+    "gamma": 0.7057397344188008,
+    "reg_lambda": 30.169532978264062,
+    "reg_alpha": 0.005794889986916386,
+    "objective": "reg:absoluteerror",
+    "n_estimators": 270,
+    "best_iteration_median": 270.5,
+    "learning_rate": 0.05,
+    "cv_mae": 6.653772671312089
+  },
+  "L05": {
+    "max_depth": 6,
+    "min_child_weight": 19,
+    "subsample": 0.691255569464917,
+    "colsample_bytree": 0.4641260465539849,
+    "gamma": 0.02326576403259092,
+    "reg_lambda": 30.90852184527133,
+    "reg_alpha": 0.07180730676743564,
+    "objective": "reg:absoluteerror",
+    "n_estimators": 132,
+    "best_iteration_median": 132.5,
+    "learning_rate": 0.05,
+    "cv_mae": 3.8235934300560466
+  }
+}
