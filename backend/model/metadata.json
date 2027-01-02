@@ -1,0 +1,64 @@
+{
+  "model_name": "XGBoost Global Tuned",
+  "model_version": "m04-xgb-global-f2-v1",
+  "estimator_class": "xgboost.XGBRegressor",
+  "feature_set": "F2",
+  "target_column": "pm25_t_plus24",
+  "prediction_horizon_hours": 24,
+  "input_features": [
+    "pm2_5",
+    "pm10",
+    "carbon_monoxide",
+    "nitrogen_dioxide",
+    "sulphur_dioxide",
+    "ozone",
+    "temperature_2m",
+    "relative_humidity_2m",
+    "wind_speed_10m",
+    "precipitation",
+    "pm25_lag_24h",
+    "pm25_rolling_mean_24h",
+    "month_sin",
+    "month_cos",
+    "hour_sin",
+    "hour_cos",
+    "wind_dir_sin",
+    "wind_dir_cos",
+    "location_id"
+  ],
+  "n_input_features": 19,
+  "n_encoded_features": 23,
+  "postprocessing": {
+    "clip_negative_to_zero": true,
+    "round_before_metrics": false,
+    "observed_negative_val_predictions": 0
+  },
+  "hyperparameters": {
+    "objective": "reg:absoluteerror",
+    "max_depth": 6,
+    "min_child_weight": 13,
+    "learning_rate": 0.05,
+    "n_estimators": 147,
+    "subsample": 0.6062545626964776,
+    "colsample_bytree": 0.6783766633467947,
+    "gamma": 0.010943804457233497,
+    "reg_alpha": 0.012471158839664204,
+    "reg_lambda": 0.24004031282525784
+  },
+  "dataset": {
+    "path": "data/final/dataset_24h_split.parquet",
+    "sha256": "374d3e0b942881f0bccd4d4c433f046be4e7e5aeea4f8d862e393e06141accf5",
+    "train_rows": 36440,
+    "val_rows": 7320,
+    "test_used_in_m04": false
+  },
+  "environment": {
+    "python": "3.12.10",
+    "scikit_learn": "1.9.1",
+    "xgboost": "3.4.1",
+    "pandas": "2.3.3",
+    "numpy": "2.5.5",
+    "joblib": "1.6.0"
+  },
+  "artifact": "backend/model/best_model.joblib"
+}

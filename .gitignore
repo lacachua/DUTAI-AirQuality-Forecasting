@@ -36,6 +36,9 @@ data/processed/*
 !data/processed/.gitkeep
 backend/model/*
 !backend/model/.gitkeep
+!backend/model/package_model.py
+!backend/model/evaluate_test.py
+!backend/model/metadata.json
 
 
 # Cache & Temp files
