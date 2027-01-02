@@ -10,6 +10,7 @@ from src.preprocessing import (
     F2_CYC_COLS,
     F2_NUM_COLS,
     TARGET_COL,
+    assert_validation_alignment,
     get_feature_columns,
     get_split_dataframes,
     prepare_features_and_target,
@@ -145,3 +146,20 @@ def test_prepare_features_and_target_without_test_df() -> None:
     assert "y_test" not in bundle
     assert bundle["X_train"].shape == (3, 23)
     assert bundle["X_val"].shape == (2, 23)
+
+
+def test_assert_validation_alignment_rejects_reordered_validation_samples() -> None:
+    df = _make_sample_split_df()
+    train_df, val_df, _ = get_split_dataframes(df)
+    bundle_f1 = prepare_features_and_target(
+        train_df, val_df, feature_set="F1", use_scaler=False
+    )
+    bundle_f2 = prepare_features_and_target(
+        train_df, val_df, feature_set="F2", use_scaler=False
+    )
+
+    assert_validation_alignment(val_df, bundle_f1, bundle_f2)
+
+    reordered_f2 = {**bundle_f2, "val_metadata": bundle_f2["val_metadata"].iloc[::-1]}
+    with pytest.raises(ValueError, match="Validation"):
+        assert_validation_alignment(val_df, bundle_f1, reordered_f2)

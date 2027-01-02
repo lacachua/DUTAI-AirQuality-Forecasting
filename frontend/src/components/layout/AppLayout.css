@@ -1,0 +1,181 @@
+/* Shared layout shell — Fresh Sky & Mint palette across Dự báo & Thống kê */
+.app-shell {
+  --layout-max: 1020px;
+  --layout-pad: 1.5rem;
+
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+.app-header {
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.app-header-inner {
+  width: 100%;
+  max-width: var(--layout-max);
+  margin: 0 auto;
+  padding: 0 var(--layout-pad);
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  user-select: none;
+}
+
+.app-brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-accent) 100%);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.app-brand-name {
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--color-text);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.app-brand-accent {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.app-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  align-self: stretch;
+}
+
+.app-nav-link {
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding: 0 0.95rem;
+  font-size: 0.91rem;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.app-nav-link:hover {
+  color: var(--color-primary);
+}
+
+.app-nav-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -4px;
+  border-radius: 8px;
+}
+
+.app-nav-link.is-active {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.app-nav-link.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0.7rem;
+  right: 0.7rem;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+}
+
+.app-main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--layout-max);
+  margin: 0 auto;
+  padding: 1.25rem var(--layout-pad) 2.5rem;
+}
+
+/* Shared placeholder card for Statistics tab — matches Fresh Sky & Mint */
+.app-placeholder-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  padding: 2rem;
+  box-shadow: var(--shadow-sm);
+  max-width: 680px;
+}
+
+.app-placeholder-eyebrow {
+  margin: 0 0 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-accent-dark);
+}
+
+.app-placeholder-title {
+  margin: 0 0 0.6rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.app-placeholder-text {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+@media (max-width: 640px) {
+  .app-shell {
+    --layout-pad: 1rem;
+  }
+
+  .app-header-inner {
+    height: 52px;
+    gap: 0.75rem;
+  }
+
+  .app-brand-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+
+  .app-brand-name {
+    font-size: 1.02rem;
+  }
+
+  .app-nav-link {
+    padding: 0 0.65rem;
+    font-size: 0.86rem;
+  }
+
+  .app-main {
+    padding: 1rem var(--layout-pad) 1.75rem;
+  }
+}

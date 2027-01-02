@@ -1,13 +1,28 @@
+import { useState } from "react";
+
+import AppLayout from "./components/layout/AppLayout.jsx";
+import Forecast from "./pages/Forecast.jsx";
 import "./styles.css";
 
+function StatisticsPlaceholder() {
+  return (
+    <section className="app-placeholder-card" aria-label="Trang thống kê">
+      <p className="app-placeholder-eyebrow">Thống kê dữ liệu</p>
+      <h2 className="app-placeholder-title">Thống kê &amp; Phân tích chất lượng không khí</h2>
+      <p className="app-placeholder-text">
+        Nội dung thống kê lịch sử và phân tích các yếu tố ảnh hưởng đang được
+        hoàn thiện và sẽ được cập nhật tại mục này.
+      </p>
+    </section>
+  );
+}
 
 export default function App() {
+  const [activePage, setActivePage] = useState("forecast");
+
   return (
-    <main className="app-shell">
-      <p className="eyebrow">Machine Learning Group Project</p>
-      <h1>Air Quality Forecasting</h1>
-      <p>PM2.5 concentration forecasting, 24 hours ahead.</p>
-      <p className="status">Project skeleton ready for development.</p>
-    </main>
+    <AppLayout activePage={activePage} onNavigate={setActivePage}>
+      {activePage === "forecast" ? <Forecast /> : <StatisticsPlaceholder />}
+    </AppLayout>
   );
 }
